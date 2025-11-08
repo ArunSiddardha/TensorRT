@@ -2,6 +2,15 @@
 
 Dates are in YYYY-MM-DD format.
 
+## v0.2.2 (2025-November) - Unreleased
+- **Enhanced tooltips for attention fusion and quantization information** (fixes [#3243](https://github.com/NVIDIA/TensorRT/issues/3243))
+  - Tooltips now highlight Myelin-fused attention layers with clear headers
+  - Automatic detection and display of FlashAttention and Fused Multi-Head Attention implementations
+  - Display of quantization information including precision (INT8, FP8, INT4, FP4) and quantization scales
+  - Added `_extract_quantization_info()` method to Layer class for comprehensive quantization analysis
+  - Added `ATTENTION_FUSION_GUIDE.md` documentation with detailed usage examples
+- Updated README.md to reference the new attention fusion guide
+
 ## v0.2.1 (2025-March)
 - Added `trex summary` sub-command
 - Trimmed `compare_engines.ipynb`

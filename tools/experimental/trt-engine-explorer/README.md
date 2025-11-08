@@ -13,6 +13,7 @@ The `trex` package contains an API and Jupyter notebooks for viewing and inspect
 
 * An engine plan graph (JSON) is loaded to a Pandas dataframe which allows slicing, querying, filtering, viewing and diagraming.
 * An engine plan graph can be visualized as SVG/PNG files.
+* **Enhanced tooltips** display attention fusion information (FlashAttention, Fused MHA) and quantization details (see [Attention Fusion Guide](ATTENTION_FUSION_GUIDE.md)).
 * Layer linters are an API for flagging potential performance hazards (preview feature).
 * Four Jupyter notebooks provide:
   * An introduction to `trex` tutorial.

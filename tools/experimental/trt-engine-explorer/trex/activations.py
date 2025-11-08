@@ -139,7 +139,14 @@ class Activation:
         self.size_bytes = np.prod(self.shape) * self.data_size
 
     def tooltip(self):
-        tip = "\\n".join((str(self.shape), self.format,))
+        """Generate tooltip with shape, format, and highlighted quantization info."""
+        tip_parts = [str(self.shape), self.format]
+        
+        # Highlight if this is a quantized tensor
+        if self.precision in ['INT8', 'FP8', 'INT4', 'FP4']:
+            tip_parts.append(f"[Quantized: {self.precision}]")
+        
+        tip = "\\n".join(tip_parts)
         return tip
 
     def __repr__(self):

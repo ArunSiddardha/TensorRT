@@ -81,12 +81,89 @@ class Layer:
             self.bias_size = 0
 
     def tooltip(self):
+        """Generate tooltip with enhanced information about attention fusion and quantization."""
         tip = ""
+        
+        # Extract key information for special highlighting
+        layer_type = self.raw_dict.get('LayerType', '')
+        origin = self.raw_dict.get('Origin', '')
+        tactic_value = self.raw_dict.get('TacticValue', '')
+        tactic_name = self.raw_dict.get('TacticName', '')
+        metadata = self.raw_dict.get('Metadata', '')
+        
+        # Highlight if this is a Myelin-fused layer
+        is_myelin = 'Myelin' in origin or 'kgen' in origin.lower()
+        
+        # Check for attention-related operations
+        is_attention = any(keyword in layer_type.lower() for keyword in 
+                          ['attention', 'qkv', 'mha', 'multihead', 'flash'])
+        
+        # Add header with fusion/attention information
+        if is_myelin and is_attention:
+            tip += "=== MYELIN FUSED ATTENTION ===\\n"
+        elif is_myelin:
+            tip += "=== MYELIN FUSED LAYER ===\\n"
+        elif is_attention:
+            tip += "=== ATTENTION LAYER ===\\n"
+        
+        # Display tactic information prominently for Myelin layers
+        if tactic_name:
+            tip += f"TacticName: {tactic_name}\\n"
+            # Check if it's FlashAttention or other known fusion patterns
+            if 'flash' in tactic_name.lower():
+                tip += "Fusion Type: FlashAttention\\n"
+            elif 'fmha' in tactic_name.lower() or 'fused' in tactic_name.lower():
+                tip += "Fusion Type: Fused Multi-Head Attention\\n"
+        
+        # Display quantization information
+        quantization_info = self._extract_quantization_info()
+        if quantization_info:
+            tip += f"Quantization: {quantization_info}\\n"
+        
+        # Add separator if we added special info
+        if tip:
+            tip += "---\\n"
+        
+        # Add all other layer information
         for key, value in sorted(self.raw_dict.items()):
             if key not in ['InputRegions', 'OutputRegions', 'Inputs', 'Outputs',
                     'ParameterType', 'LayerName']:
                 tip += f"{key}:{value}\\n"
+        
         return tip
+    
+    def _extract_quantization_info(self):
+        """Extract quantization information from layer data."""
+        quant_info = []
+        
+        # Check input/output precisions for quantization
+        input_precisions = set()
+        output_precisions = set()
+        
+        for inp in self.inputs:
+            if inp.precision in ['INT8', 'FP8', 'INT4', 'FP4']:
+                input_precisions.add(inp.precision)
+        
+        for out in self.outputs:
+            if out.precision in ['INT8', 'FP8', 'INT4', 'FP4']:
+                output_precisions.add(out.precision)
+        
+        if input_precisions or output_precisions:
+            all_precisions = input_precisions | output_precisions
+            quant_info.append(f"Precision: {', '.join(sorted(all_precisions))}")
+        
+        # Check for quantization scales in metadata
+        metadata = self.raw_dict.get('Metadata', '')
+        if metadata and isinstance(metadata, str):
+            if 'scale' in metadata.lower() or 'quantiz' in metadata.lower():
+                quant_info.append("Quantization scales present")
+        
+        # Check for explicit quantization layers
+        layer_type = self.raw_dict.get('LayerType', '')
+        if 'quantize' in layer_type.lower() or 'dequantize' in layer_type.lower():
+            quant_info.append("Explicit quantization layer")
+        
+        return ', '.join(quant_info) if quant_info else None
 
     def __repr__(self):
         rep = f"Layer({self.name})"
