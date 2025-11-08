@@ -80,8 +80,63 @@ class Layer:
             self.bias_type = None
             self.bias_size = 0
 
+    def _detect_attention_info(self):
+        """Detect and extract attention-related information from layer metadata."""
+        info = {}
+        
+        # Check if this is a Myelin or kgen fused layer
+        layer_type = self.raw_dict.get('LayerType', '')
+        param_type = self.raw_dict.get('ParameterType', '')
+        
+        if layer_type == 'Myelin' or param_type == 'Myelin' or layer_type == 'kgen':
+            info['fusion_type'] = 'Myelin'
+        
+        # Check TacticName for FlashAttention or fused attention implementations
+        tactic_name = self.raw_dict.get('TacticName', '')
+        if tactic_name:
+            tactic_lower = tactic_name.lower()
+            if 'flash' in tactic_lower or 'fmha' in tactic_lower:
+                info['attention_impl'] = 'FlashAttention'
+            elif 'fused' in tactic_lower and 'attention' in tactic_lower:
+                info['attention_impl'] = 'Fused Attention'
+            elif 'attention' in tactic_lower or 'mha' in tactic_lower or 'qkv' in tactic_lower:
+                info['attention_impl'] = 'Attention (optimized)'
+        
+        # Check for quantization information
+        origin = self.raw_dict.get('Origin', '')
+        if origin == 'QDQ':
+            info['quantization'] = 'Explicit (QDQ)'
+        
+        # Check if layer uses INT8 or FP8 precision (implicit quantization)
+        if self.precision in ['INT8', 'FP8', 'INT4', 'FP4']:
+            if 'quantization' not in info:
+                info['quantization'] = f'Implicit ({self.precision})'
+        
+        # Check metadata for additional quantization info
+        if self.metadata:
+            metadata_str = str(self.metadata).lower()
+            if 'quantiz' in metadata_str or 'int8' in metadata_str or 'fp8' in metadata_str:
+                if 'quantization' not in info:
+                    info['quantization'] = 'Enabled (see metadata)'
+        
+        return info
+    
     def tooltip(self):
         tip = ""
+        
+        # Add attention-specific information at the top if detected
+        attention_info = self._detect_attention_info()
+        if attention_info:
+            tip += "=== ATTENTION/FUSION INFO ===\\n"
+            if 'fusion_type' in attention_info:
+                tip += f"Fusion: {attention_info['fusion_type']}\\n"
+            if 'attention_impl' in attention_info:
+                tip += f"Implementation: {attention_info['attention_impl']}\\n"
+            if 'quantization' in attention_info:
+                tip += f"Quantization: {attention_info['quantization']}\\n"
+            tip += "=============================\\n"
+        
+        # Add all layer information
         for key, value in sorted(self.raw_dict.items()):
             if key not in ['InputRegions', 'OutputRegions', 'Inputs', 'Outputs',
                     'ParameterType', 'LayerName']:
