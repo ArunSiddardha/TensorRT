@@ -9621,6 +9621,23 @@ enum class BuilderFlag : int32_t
     //! Let n be the leftmost reduction axis. The axes to the left of n are distributive axes.
     kDISTRIBUTIVE_INDEPENDENCE = 28,
 
+    //! Disable aggressive Myelin fusion optimization.
+    //! By default, TensorRT may use Myelin to fuse multiple layers into a single optimized kernel.
+    //! On some GPU architectures (e.g., Blackwell B200), this aggressive fusion may result in
+    //! suboptimal performance compared to more granular layer-by-layer optimization.
+    //! Setting this flag disables Myelin fusion and allows TensorRT to use traditional
+    //! tactic-based optimization with more granular kernels (e.g., CaskConvolution).
+    //!
+    //! \\warning This flag may increase engine build time and memory usage during optimization.
+    //! \\warning Only use this flag if you observe performance degradation with default settings.
+    //!
+    //! This flag is particularly useful when:
+    //! - Building engines on Blackwell (SM 100/120) or newer architectures
+    //! - Observing that the engine uses a single Myelin ForeignNode instead of granular layers
+    //! - Performance is lower than expected compared to previous GPU generations
+    //!
+    //! \\see HardwareCompatibilityLevel
+    kDISABLE_MYELIN_FUSION = 29,
 
 };
 
@@ -9632,7 +9649,7 @@ enum class BuilderFlag : int32_t
 template <>
 constexpr inline int32_t EnumMax<BuilderFlag>() noexcept
 {
-    return 29;
+    return 30;
 }
 
 namespace v_1_0

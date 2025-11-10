@@ -1,5 +1,23 @@
 # TensorRT OSS Release Changelog
 
+## 10.14.2 - 2025-11-10 (Pending)
+- API changes
+  - Added `BuilderFlag::kDISABLE_MYELIN_FUSION` flag to disable aggressive Myelin fusion optimization
+    - Useful for Blackwell (B200/B300) GPUs where Myelin fusion may result in suboptimal performance
+    - Allows TensorRT to use granular layer-by-layer optimization instead of single-kernel fusion
+    - See `documents/BLACKWELL_OPTIMIZATION_GUIDE.md` for detailed usage instructions
+
+- Known Issues and Workarounds
+  - **Issue #4573**: On Blackwell GPUs (B200/B300), ONNX model conversion may produce engines with lower performance
+    - **Symptom**: Engine uses single Myelin ForeignNode instead of granular CaskConvolution layers
+    - **Workaround**: Use `BuilderFlag::kDISABLE_MYELIN_FUSION` flag when building engines
+    - **Impact**: May increase engine build time but improves inference performance
+    - See `documents/BLACKWELL_OPTIMIZATION_GUIDE.md` for complete solutions
+
+- Documentation
+  - Added comprehensive Blackwell GPU optimization guide (`documents/BLACKWELL_OPTIMIZATION_GUIDE.md`)
+  - Includes trtexec command examples and API usage for optimal B200/B300 performance
+
 ## 10.14 GA - 2025-11-7
 - Sample changes
   - Replace all pycuda usages with cuda-python APIs
