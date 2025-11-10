@@ -241,3 +241,60 @@ For Linux platforms, we recommend that you generate a docker container for build
 ## Known Issues
 
 - Please refer to [TensorRT Release Notes](https://docs.nvidia.com/deeplearning/tensorrt/release-notes)
+
+## Troubleshooting
+
+### Performance Issues on Newer GPU Architectures
+
+If you're experiencing lower-than-expected performance when building TensorRT engines on newer GPU architectures (Blackwell B200/B100, Hopper H100/H200), this may be due to suboptimal builder optimization settings.
+
+#### Symptoms
+- Engine builds quickly but runs slower than expected
+- Verbose output shows Myelin compiling entire network into a single `ForeignNode`
+- Performance is worse than on older GPU generations
+- Minimal layer-by-layer optimization visible in verbose logs
+
+#### Solution
+Use a higher builder optimization level when building your engine. The `--builderOptimizationLevel` flag controls how aggressively TensorRT searches for optimal kernel implementations.
+
+**For Blackwell GPUs (B200, B100):**
+```bash
+trtexec --onnx=model.onnx --fp16 \
+    --builderOptimizationLevel=5 \
+    --saveEngine=model.engine
+```
+
+**For Hopper GPUs (H100, H200):**
+```bash
+trtexec --onnx=model.onnx --fp16 \
+    --builderOptimizationLevel=4 \
+    --saveEngine=model.engine
+```
+
+#### Optimization Levels Explained
+- **Level 0**: Fastest compilation, minimal optimization
+- **Level 3**: Default, balanced optimization (good for most cases)
+- **Level 4**: Always compiles dynamic kernels
+- **Level 5**: Maximum optimization - compiles dynamic kernels and compares with static kernels (recommended for Blackwell)
+
+Higher optimization levels increase build time but can significantly improve runtime performance on newer architectures.
+
+#### Additional Tips
+1. **Use Timing Cache**: Speed up subsequent builds by caching tactic timing results:
+   ```bash
+   trtexec --onnx=model.onnx --builderOptimizationLevel=5 \
+       --timingCacheFile=timing.cache --saveEngine=model.engine
+   ```
+
+2. **Enable Verbose Logging**: Understand what optimizations are being applied:
+   ```bash
+   trtexec --onnx=model.onnx --builderOptimizationLevel=5 --verbose
+   ```
+
+3. **Architecture-Specific Builds**: Build separate engines for different GPU architectures for optimal performance.
+
+For more detailed information, see [documents/OPTIMIZATION_GUIDE.md](documents/OPTIMIZATION_GUIDE.md).
+
+#### Related Issues
+- [GitHub Issue #4573](https://github.com/NVIDIA/TensorRT/issues/4573) - ONNX conversion with lower performance on B200
+

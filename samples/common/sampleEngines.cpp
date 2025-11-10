@@ -917,9 +917,44 @@ bool setupNetworkAndConfig(BuildOptions const& build, SystemOptions const& sys, 
 
     setPreviewFeatures(config, build);
 
+    // Get GPU compute capability to provide architecture-specific recommendations
+    int32_t device;
+    cudaGetDevice(&device);
+    cudaDeviceProp deviceProp;
+    cudaGetDeviceProperties(&deviceProp, device);
+    int32_t const computeCapability = deviceProp.major * 10 + deviceProp.minor;
+
+    // Provide optimization recommendations for newer GPU architectures
+    if (build.builderOptimizationLevel == defaultBuilderOptimizationLevel)
+    {
+        // Blackwell architecture (SM 100, 120)
+        if (computeCapability >= 100)
+        {
+            sample::gLogWarning << "Building on Blackwell architecture (SM " << deviceProp.major << "." << deviceProp.minor 
+                               << ") with default optimization level." << std::endl;
+            sample::gLogWarning << "For better performance, consider using --builderOptimizationLevel=5" << std::endl;
+            sample::gLogWarning << "This forces dynamic kernel compilation which can significantly improve performance on newer GPUs." << std::endl;
+            sample::gLogWarning << "See documents/OPTIMIZATION_GUIDE.md for more details." << std::endl;
+        }
+        // Hopper architecture (SM 90)
+        else if (computeCapability >= 90)
+        {
+            sample::gLogInfo << "Building on Hopper architecture (SM " << deviceProp.major << "." << deviceProp.minor 
+                            << ") with default optimization level." << std::endl;
+            sample::gLogInfo << "For maximum performance, consider using --builderOptimizationLevel=4 or 5" << std::endl;
+        }
+    }
+    else if (build.builderOptimizationLevel < 3 && computeCapability >= 90)
+    {
+        sample::gLogWarning << "Using low optimization level (" << build.builderOptimizationLevel 
+                           << ") on newer GPU architecture (SM " << deviceProp.major << "." << deviceProp.minor << ")." << std::endl;
+        sample::gLogWarning << "This may result in suboptimal performance. Consider using level 4 or 5 for production." << std::endl;
+    }
+
     if (build.builderOptimizationLevel != defaultBuilderOptimizationLevel)
     {
         config.setBuilderOptimizationLevel(build.builderOptimizationLevel);
+        sample::gLogInfo << "Builder optimization level set to: " << build.builderOptimizationLevel << std::endl;
     }
 
     if (build.maxTactics != defaultMaxTactics)
