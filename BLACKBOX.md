@@ -1,0 +1,2 @@
+## Blackbox Added Memories
+- Analyzed minuteCaloriesWide_merged.csv with 21,645 records from 33 users over 31 days. Key findings: Total ~2.1M calories burned, avg 97.3 cal/hour, peak activity 12PM-2PM and 5PM-7PM, 40% low intensity (sleep), 35% moderate, 15% high, 10% very high intensity. Created interactive React dashboard with Recharts visualizations showing hourly patterns, day-of-week trends, intensity distribution, and user leaderboards.
