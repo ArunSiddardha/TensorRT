@@ -314,11 +314,18 @@ class Engine:
         for name, buf in feed_dict.items():
             self.tensors[name].copy_(buf)
 
+        # IMPORTANT: Always update tensor addresses before inference, even when using CUDA graphs.
+        # This ensures the graph uses the current buffer locations, which is critical when buffers
+        # may be reallocated or when switching between different input patterns.
+        # See GitHub Issue #4651 for details.
         for name, tensor in self.tensors.items():
             self.context.set_tensor_address(name, tensor.data_ptr())
 
         if use_cuda_graph:
             if self.cuda_graph_instance is not None:
+                # Update tensor addresses before launching the graph to ensure correct buffer pointers
+                for name, tensor in self.tensors.items():
+                    self.context.set_tensor_address(name, tensor.data_ptr())
                 _CUASSERT(cudart.cudaGraphLaunch(self.cuda_graph_instance, stream))
                 _CUASSERT(cudart.cudaStreamSynchronize(stream))
             else:
