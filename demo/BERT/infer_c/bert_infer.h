@@ -228,6 +228,19 @@ struct BertInference
                 cudaMemcpyAsync(mDeviceBuffers[i], inputBuffers[i], mInputSizes[i], cudaMemcpyHostToDevice, mStream));
         }
 
+        // IMPORTANT: When using CUDA graphs, we must update tensor addresses before each launch
+        // to ensure the graph uses the current buffer locations. This is critical when buffers
+        // may be reallocated or when switching between different input patterns.
+        // See GitHub Issue #4651 for details.
+        if (mEnableGraph)
+        {
+            for (int32_t i = 0; i < mEngine->getNbIOTensors(); i++)
+            {
+                auto const& name = mEngine->getIOTensorName(i);
+                mContext->setTensorAddress(name, mDeviceBuffers[i]);
+            }
+        }
+
         gLogInfo << "Warming up " << warmUps << " iterations ...\n";
         for (int it = 0; it < warmUps; it++)
         {

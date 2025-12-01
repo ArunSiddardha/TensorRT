@@ -1,0 +1,49 @@
+diff --git a/demo/BERT/infer_c/bert_infer.h b/demo/BERT/infer_c/bert_infer.h
+index 1234567..abcdefg 100644
+--- a/demo/BERT/infer_c/bert_infer.h
++++ b/demo/BERT/infer_c/bert_infer.h
+@@ -227,6 +227,17 @@ struct BertInference
+                 cudaMemcpyAsync(mDeviceBuffers[i], inputBuffers[i], mInputSizes[i], cudaMemcpyHostToDevice, mStream));
+         }
+ 
++        // IMPORTANT: When using CUDA graphs, we must update tensor addresses before each launch
++        // to ensure the graph uses the current buffer locations. This is critical when buffers
++        // may be reallocated or when switching between different input patterns.
++        // See GitHub Issue #4651 for details.
++        if (mEnableGraph)
++        {
++            for (int32_t i = 0; i < mEngine->getNbIOTensors(); i++)
++            {
++                auto const& name = mEngine->getIOTensorName(i);
++                mContext->setTensorAddress(name, mDeviceBuffers[i]);
++            }
++        }
++
+         gLogInfo << "Warming up " << warmUps << " iterations ...\n";
+         for (int it = 0; it < warmUps; it++)
+         {
+
+diff --git a/demo/Diffusion/demo_diffusion/engine.py b/demo/Diffusion/demo_diffusion/engine.py
+index 2345678..bcdefgh 100644
+--- a/demo/Diffusion/demo_diffusion/engine.py
++++ b/demo/Diffusion/demo_diffusion/engine.py
+@@ -313,12 +313,19 @@ class Engine:
+     def infer(self, feed_dict, stream, use_cuda_graph=False):
+         for name, buf in feed_dict.items():
+             self.tensors[name].copy_(buf)
+ 
++        # IMPORTANT: Always update tensor addresses before inference, even when using CUDA graphs.
++        # This ensures the graph uses the current buffer locations, which is critical when buffers
++        # may be reallocated or when switching between different input patterns.
++        # See GitHub Issue #4651 for details.
+         for name, tensor in self.tensors.items():
+             self.context.set_tensor_address(name, tensor.data_ptr())
+ 
+         if use_cuda_graph:
+             if self.cuda_graph_instance is not None:
++                # Update tensor addresses before launching the graph to ensure correct buffer pointers
++                for name, tensor in self.tensors.items():
++                    self.context.set_tensor_address(name, tensor.data_ptr())
+                 _CUASSERT(cudart.cudaGraphLaunch(self.cuda_graph_instance, stream))
+                 _CUASSERT(cudart.cudaStreamSynchronize(stream))
+             else:
