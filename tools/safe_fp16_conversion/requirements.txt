@@ -1,0 +1,11 @@
+# Requirements for Safe FP16 Conversion Tool
+# Install with: pip install -r requirements.txt
+
+# Core dependencies
+onnx>=1.12.0
+tensorrt>=8.6.0
+numpy>=1.21.0
+
+# Optional dependencies for validation and testing
+onnxruntime>=1.12.0  # For FP32 baseline inference
+cuda-python>=11.7.0  # For CUDA operations
