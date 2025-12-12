@@ -47,6 +47,49 @@ void setCudaDevice(int32_t device, std::ostream& os)
 {
     os << "=== Device Information ===" << std::endl;
 
+    // Check CUDA driver and runtime version compatibility before proceeding
+    int32_t driverVersion{-1};
+    int32_t runtimeVersion{-1};
+    
+    cudaError_t driverStatus = cudaDriverGetVersion(&driverVersion);
+    cudaError_t runtimeStatus = cudaRuntimeGetVersion(&runtimeVersion);
+    
+    if (driverStatus != cudaSuccess || runtimeStatus != cudaSuccess)
+    {
+        os << "Warning: Unable to query CUDA version information" << std::endl;
+        if (driverStatus != cudaSuccess)
+        {
+            os << "  Driver version query failed: " << cudaGetErrorString(driverStatus) << std::endl;
+        }
+        if (runtimeStatus != cudaSuccess)
+        {
+            os << "  Runtime version query failed: " << cudaGetErrorString(runtimeStatus) << std::endl;
+        }
+    }
+    else
+    {
+        os << "CUDA Driver Version: " << driverVersion / 1000 << "." << (driverVersion % 100) / 10 << std::endl;
+        os << "CUDA Runtime Version: " << runtimeVersion / 1000 << "." << (runtimeVersion % 100) / 10 << std::endl;
+        
+        // Check if driver version is sufficient for runtime version
+        // CUDA driver is backward compatible, so driver >= runtime is required
+        if (driverVersion < runtimeVersion)
+        {
+            os << std::endl;
+            os << "ERROR: CUDA Driver version (" << driverVersion / 1000 << "." << (driverVersion % 100) / 10 
+               << ") is insufficient for CUDA Runtime version (" << runtimeVersion / 1000 << "." << (runtimeVersion % 100) / 10 << ")" << std::endl;
+            os << "Please update your NVIDIA driver to version " << runtimeVersion / 1000 << "." << (runtimeVersion % 100) / 10 
+               << " or higher." << std::endl;
+            os << "Visit https://www.nvidia.com/Download/index.aspx to download the latest driver." << std::endl;
+            exit(EXIT_FAILURE);
+        }
+        else if (driverVersion > runtimeVersion)
+        {
+            os << "Note: CUDA Driver version is newer than Runtime version. This is supported through backward compatibility." << std::endl;
+        }
+        os << std::endl;
+    }
+
     // Get the number of visible GPUs.
     int32_t nbDevices{-1};
     CHECK(cudaGetDeviceCount(&nbDevices));
@@ -121,6 +164,64 @@ int32_t getCudaRuntimeVersion()
     int32_t version{-1};
     CHECK(cudaRuntimeGetVersion(&version));
     return version;
+}
+
+void checkCudaVersionCompatibility(std::ostream& os)
+{
+    int32_t driverVersion{-1};
+    int32_t runtimeVersion{-1};
+    
+    cudaError_t driverStatus = cudaDriverGetVersion(&driverVersion);
+    cudaError_t runtimeStatus = cudaRuntimeGetVersion(&runtimeVersion);
+    
+    os << "=== CUDA Version Compatibility Check ===" << std::endl;
+    
+    if (driverStatus != cudaSuccess)
+    {
+        os << "ERROR: Failed to query CUDA driver version: " << cudaGetErrorString(driverStatus) << std::endl;
+        os << "This usually indicates:" << std::endl;
+        os << "  1. NVIDIA driver is not properly installed" << std::endl;
+        os << "  2. NVIDIA driver is too old for this CUDA runtime" << std::endl;
+        os << "  3. GPU device is not accessible" << std::endl;
+        os << std::endl;
+        os << "Troubleshooting steps:" << std::endl;
+        os << "  - Run 'nvidia-smi' to check if the driver is working" << std::endl;
+        os << "  - Update your NVIDIA driver from https://www.nvidia.com/Download/index.aspx" << std::endl;
+        os << "  - Check CUDA installation: https://docs.nvidia.com/cuda/cuda-installation-guide-linux/" << std::endl;
+        return;
+    }
+    
+    if (runtimeStatus != cudaSuccess)
+    {
+        os << "ERROR: Failed to query CUDA runtime version: " << cudaGetErrorString(runtimeStatus) << std::endl;
+        return;
+    }
+    
+    os << "CUDA Driver Version: " << driverVersion / 1000 << "." << (driverVersion % 100) / 10 
+       << " (API version " << driverVersion << ")" << std::endl;
+    os << "CUDA Runtime Version: " << runtimeVersion / 1000 << "." << (runtimeVersion % 100) / 10 
+       << " (API version " << runtimeVersion << ")" << std::endl;
+    
+    if (driverVersion < runtimeVersion)
+    {
+        os << std::endl;
+        os << "COMPATIBILITY ERROR: CUDA Driver version is insufficient for CUDA Runtime version" << std::endl;
+        os << "  Required: Driver >= " << runtimeVersion / 1000 << "." << (runtimeVersion % 100) / 10 << std::endl;
+        os << "  Current:  Driver = " << driverVersion / 1000 << "." << (driverVersion % 100) / 10 << std::endl;
+        os << std::endl;
+        os << "Solution: Update your NVIDIA driver to version " << runtimeVersion / 1000 << "." << (runtimeVersion % 100) / 10 
+           << " or higher" << std::endl;
+        os << "Download from: https://www.nvidia.com/Download/index.aspx" << std::endl;
+    }
+    else if (driverVersion > runtimeVersion)
+    {
+        os << "Status: COMPATIBLE (Driver is newer than Runtime - backward compatibility supported)" << std::endl;
+    }
+    else
+    {
+        os << "Status: COMPATIBLE (Driver and Runtime versions match)" << std::endl;
+    }
+    os << std::endl;
 }
 
 } // namespace sample

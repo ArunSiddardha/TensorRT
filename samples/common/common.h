@@ -98,6 +98,21 @@ using namespace nvinfer1;
         {                                                                                                              \
             stream << "Cuda failure at " << __FILE__ << ":" << __LINE__ << ": " << cudaGetErrorString(status)          \
                    << std::endl;                                                                                       \
+            if ((status) == cudaErrorInsufficientDriver)                                                               \
+            {                                                                                                          \
+                stream << std::endl;                                                                                   \
+                stream << "CUDA Error 35 (cudaErrorInsufficientDriver) detected." << std::endl;                       \
+                stream << "This error indicates a version mismatch between CUDA driver and runtime." << std::endl;    \
+                stream << std::endl;                                                                                   \
+                stream << "Troubleshooting steps:" << std::endl;                                                       \
+                stream << "  1. Check your NVIDIA driver version: nvidia-smi" << std::endl;                           \
+                stream << "  2. Check your CUDA runtime version: nvcc --version" << std::endl;                        \
+                stream << "  3. Ensure driver version >= runtime version" << std::endl;                               \
+                stream << "  4. Update driver from: https://www.nvidia.com/Download/index.aspx" << std::endl;         \
+                stream << "  5. See CUDA compatibility: http://docs.nvidia.com/cuda/cuda-installation-guide-linux/"   \
+                       << std::endl;                                                                                   \
+                stream << std::endl;                                                                                   \
+            }                                                                                                          \
             exit(EXIT_FAILURE);                                                                                        \
         }                                                                                                              \
     } while (0)
