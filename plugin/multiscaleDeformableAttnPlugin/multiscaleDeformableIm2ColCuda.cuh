@@ -101,24 +101,21 @@ template <>
 __device__ __half ms_deform_attn_im2col_bilinear<__half>(__half const*& bottomData, int32_t const& height, int32_t const& width,
     int32_t const& nHeads, int32_t const& channels, __half const& h, __half const& w, int32_t const& m, int32_t const& c)
 {
-    int32_t const hLow = __half2int_rd(h);
-    int32_t const wLow = __half2int_rd(w);
+    // Use FP32 for coordinate calculations to improve precision (Fix for Issue #4404)
+    float const hFloat = __half2float(h);
+    float const wFloat = __half2float(w);
+    
+    int32_t const hLow = static_cast<int32_t>(floorf(hFloat));
+    int32_t const wLow = static_cast<int32_t>(floorf(wFloat));
     int32_t const hHigh = hLow + 1;
     int32_t const wHigh = wLow + 1;
 
-    __half const kZERO = __int2half_rz(0);
-    __half const one = __int2half_rz(1);
-
-#if __CUDA_ARCH__>=530
-    __half const lh = __hsub(h, __int2half_rd(hLow));
-    __half const lw = __hsub(w, __int2half_rd(wLow));
-    __half const hh = __hsub(one, lh), hw = __hsub(one, lw);
-#else
-    __half const lh = __float2half(__half2float(h) - hLow);
-    __half const lw = __float2half(__half2float(w) - wLow);
-    __half const hh = __float2half(__half2float(one) - __half2float(lh));
-    __half const hw = __float2half(__half2float(one) - __half2float(lw));
-#endif
+    // Calculate bilinear weights in FP32 for better precision
+    float const lh = hFloat - static_cast<float>(hLow);
+    float const lw = wFloat - static_cast<float>(wLow);
+    float const hh = 1.0f - lh;
+    float const hw = 1.0f - lw;
+    
     int32_t const wStride = nHeads * channels;
     int32_t const hStride = width * wStride;
     int32_t const hLowPtrOffset = hLow * hStride;
@@ -127,53 +124,40 @@ __device__ __half ms_deform_attn_im2col_bilinear<__half>(__half const*& bottomDa
     int32_t const wHighPtrOffset = wLowPtrOffset + wStride;
     int32_t const basePtr = m * channels + c;
 
-    __half v1 = kZERO;
+    float v1 = 0.0f;
     if (hLow >= 0 && wLow >= 0)
     {
         int32_t const ptr1 = hLowPtrOffset + wLowPtrOffset + basePtr;
-        v1 = bottomData[ptr1];
+        v1 = __half2float(bottomData[ptr1]);
     }
-    __half v2 = kZERO;
+    float v2 = 0.0f;
     if (hLow >= 0 && wHigh <= width - 1)
     {
         int32_t const ptr2 = hLowPtrOffset + wHighPtrOffset + basePtr;
-        v2 = bottomData[ptr2];
+        v2 = __half2float(bottomData[ptr2]);
     }
-    __half v3 = kZERO;
+    float v3 = 0.0f;
     if (hHigh <= height - 1 && wLow >= 0)
     {
         int32_t const ptr3 = hHighPtrOffset + wLowPtrOffset + basePtr;
-        v3 = bottomData[ptr3];
+        v3 = __half2float(bottomData[ptr3]);
     }
-    __half v4 = kZERO;
+    float v4 = 0.0f;
     if (hHigh <= height - 1 && wHigh <= width - 1)
     {
         int32_t const ptr4 = hHighPtrOffset + wHighPtrOffset + basePtr;
-        v4 = bottomData[ptr4];
+        v4 = __half2float(bottomData[ptr4]);
     }
 
-#if __CUDA_ARCH__>=530
-    __half w1 = __hmul(__hmul(hh, hw), v1);
-    __half w2 = __hmul(__hmul(hh, lw), v2);
-    __half w3 = __hmul(__hmul(lh, hw), v3);
-    __half w4 = __hmul(__hmul(lh, lw), v4);
-
-    w1 = __hadd(w1, w2);
-    w3 = __hadd(w3, w4);
-
-    __half const val = __hadd(w1, w3);
-#else
-    __half w1 = __float2half((__half2float(hh) * __half2float(hw)) * __half2float(v1));
-    __half w2 = __float2half((__half2float(hh) * __half2float(lw)) * __half2float(v2));
-    __half w3 = __float2half((__half2float(lh) * __half2float(hw)) * __half2float(v3));
-    __half w4 = __float2half((__half2float(lh) * __half2float(lw)) * __half2float(v4));
+    // Compute bilinear interpolation in FP32
+    float const w1 = hh * hw;
+    float const w2 = hh * lw;
+    float const w3 = lh * hw;
+    float const w4 = lh * lw;
     
-    w1 = __float2half(__half2float(w1) + __half2float(w2));
-    w3 = __float2half(__half2float(w3) + __half2float(w4));
-
-    __half const val = __float2half(__half2float(w1) + __half2float(w3));
-#endif 
-    return val;
+    float const val = w1 * v1 + w2 * v2 + w3 * v3 + w4 * v4;
+    
+    return __float2half(val);
 }
 
 template <typename scalar_t>
@@ -394,11 +378,9 @@ __global__ void ms_deformable_im2col_gpu_kernel<__half>(int32_t const n, __half 
         int32_t dataLocWPtr = dataWeightPtr << 1;
         int32_t const qidStride = numHeads * channels;
         int32_t const dataValuePtrInitOffset = bCol * spatialSize * qidStride;
-        __half const kZERO_POINT_FIVE = __float2half(0.5f);
-        __half const kMINUS_ONE = __float2half(-1.0f);
-        __half const kZERO = __int2half_rz(0);
-        __half tpVal = kZERO;
-        __half col = kZERO;
+        
+        // Use FP32 accumulation for better numerical accuracy (Fix for Issue #4404)
+        float col = 0.0f;
 
         for (int32_t lCol = 0; lCol < numLevels; ++lCol)
         {
@@ -406,42 +388,46 @@ __global__ void ms_deformable_im2col_gpu_kernel<__half>(int32_t const n, __half 
             int32_t const spatialHPtr = lCol << 1;
             int32_t const spatialH = dataSpatialShapes[spatialHPtr];
             int32_t const spatialW = dataSpatialShapes[spatialHPtr + 1];
-            __half const spatialHHalf = __int2half_rd(spatialH);
-            __half const spatialWHalf = __int2half_rd(spatialW);
+            
+            // Use FP32 for coordinate transformations to reduce precision errors
+            float const spatialHFloat = static_cast<float>(spatialH);
+            float const spatialWFloat = static_cast<float>(spatialW);
+            
             __half const* dataValuePtr = dataValue + (dataValuePtrInitOffset + levelStartId * qidStride);
             for (int32_t pCol = 0; pCol < numPoint; ++pCol)
             {
                 __half const locW = dataSamplingLoc[dataLocWPtr];
                 __half const locH = dataSamplingLoc[dataLocWPtr + 1];
                 __half const weight = dataAttnWeight[dataWeightPtr];
-#if __CUDA_ARCH__ >= 530
-                __half const hIm = __hsub(__hmul(locH, spatialHHalf), kZERO_POINT_FIVE);
-                __half const wIm = __hsub(__hmul(locW, spatialWHalf), kZERO_POINT_FIVE);
+                
+                // Convert to FP32 for coordinate calculations
+                float const locHFloat = __half2float(locH);
+                float const locWFloat = __half2float(locW);
+                float const weightFloat = __half2float(weight);
+                
+                // Compute coordinates in FP32 for better precision
+                float const hIm = locHFloat * spatialHFloat - 0.5f;
+                float const wIm = locWFloat * spatialWFloat - 0.5f;
 
-                if (__hgt(hIm, kMINUS_ONE) && __hgt(wIm, kMINUS_ONE) && __hlt(hIm, spatialHHalf)
-                    && __hlt(wIm, spatialWHalf))
+                if (hIm > -1.0f && wIm > -1.0f && hIm < spatialHFloat && wIm < spatialWFloat)
                 {
-                    tpVal = ms_deform_attn_im2col_bilinear(
-                        dataValuePtr, spatialH, spatialW, numHeads, channels, hIm, wIm, mCol, cCol);
-                    col = __hadd(col, __hmul(tpVal, weight));
+                    // Convert coordinates back to FP16 for bilinear interpolation
+                    __half const hImHalf = __float2half(hIm);
+                    __half const wImHalf = __float2half(wIm);
+                    
+                    __half tpVal = ms_deform_attn_im2col_bilinear(
+                        dataValuePtr, spatialH, spatialW, numHeads, channels, hImHalf, wImHalf, mCol, cCol);
+                    
+                    // Accumulate in FP32
+                    col += __half2float(tpVal) * weightFloat;
                 }
-#else
-                __half const hIm = __float2half(__half2float(locH) * __half2float(spatialHHalf) - __half2float(kZERO_POINT_FIVE));
-                __half const wIm = __float2half(__half2float(locW) * __half2float(spatialWHalf) - __half2float(kZERO_POINT_FIVE));
 
-                if((__half2float(hIm)>__half2float(kMINUS_ONE)) && (__half2float(wIm)>__half2float(kMINUS_ONE))
-                    && (__half2float(hIm)<__half2float(spatialHHalf)) && (__half2float(wIm)<__half2float(spatialWHalf)))
-                {
-                    tpVal = ms_deform_attn_im2col_bilinear(
-                        dataValuePtr, spatialH, spatialW, numHeads, channels, hIm, wIm, mCol, cCol);
-                    col = __float2half(__half2float(col) + (__half2float(tpVal) * __half2float(weight)));
-                }
-#endif 
                 dataWeightPtr += 1;
                 dataLocWPtr += 2;
             }
         }
-        *dataColPtr = col;
+        // Convert final result back to FP16
+        *dataColPtr = __float2half(col);
     }
 }
 #endif

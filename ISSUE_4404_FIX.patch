@@ -1,0 +1,14 @@
+--- a/plugin/multiscaleDeformableAttnPlugin/multiscaleDeformableIm2ColCuda.cuh
++++ b/plugin/multiscaleDeformableAttnPlugin/multiscaleDeformableIm2ColCuda.cuh
+@@ -1,5 +1,12 @@
+ /*
+  * SPDX-FileCopyrightText: Copyright (c) 1993-2024 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
++ * 
++ * Fix for Issue #4404: Inconsistency between DINO ONNX and TRT engine outputs
++ * - Use FP32 accumulation for FP16 inputs to improve numerical accuracy
++ * - Use FP32 for coordinate transformations to reduce precision errors
++ * - Maintain FP16 for memory access to preserve bandwidth benefits
++ * 
+  * SPDX-License-Identifier: Apache-2.0
+  *
+  * Licensed under the Apache License, Version 2.0 (the "License");
