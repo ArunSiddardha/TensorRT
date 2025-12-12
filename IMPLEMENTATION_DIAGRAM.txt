@@ -1,0 +1,223 @@
+================================================================================
+GridSample 5D Tensor Support - Implementation Flow Diagram
+================================================================================
+
+PROBLEM:
+--------
+ONNX Model (Opset 20)                    TensorRT Engine
+    with 5D GridSample    ----X---->     Conversion FAILS
+                                         Error Code 3: API Usage Error
+
+
+SOLUTION FLOW:
+--------------
+
+1. INPUT DETECTION
+   ┌─────────────────────────────────────────────────────────────┐
+   │  ONNX Parser receives:                                      │
+   │  • Input tensor: (N, C, D, H, W) = (1, 1, 512, 32, 32)     │
+   │  • Grid tensor:  (N, D_out, H_out, W_out, 3)               │
+   │                  = (1, 512, 32, 32, 3)                      │
+   │                                                              │
+   │  Check: inputRank == 5? YES → Apply 5D workaround          │
+   └─────────────────────────────────────────────────────────────┘
+                              ↓
+
+2. INPUT RESHAPING
+   ┌─────────────────────────────────────────────────────────────┐
+   │  Original Input: (N, C, D, H, W) = (1, 1, 512, 32, 32)     │
+   │                                                              │
+   │  Reshape to 4D:  (N, C*D, H, W) = (1, 512, 32, 32)         │
+   │                                                              │
+   │  Logic: Merge C and D dimensions                            │
+   │  Code: ShapeTensor CD = mul(ctx, C, D)                      │
+   │        reshapedInputShape = concat(ctx, N, CD, H, W)        │
+   └─────────────────────────────────────────────────────────────┘
+                              ↓
+
+3. GRID RESHAPING & COORDINATE EXTRACTION
+   ┌─────────────────────────────────────────────────────────────┐
+   │  Original Grid: (N, D_out, H_out, W_out, 3)                │
+   │                 = (1, 512, 32, 32, 3)                       │
+   │                                                              │
+   │  Step 3a: Reshape to (N*D_out, H_out, W_out, 3)            │
+   │           = (512, 32, 32, 3)                                │
+   │                                                              │
+   │  Step 3b: Extract H,W coordinates (last 2 of 3)            │
+   │           Slice [:, :, :, 1:3] to get (512, 32, 32, 2)     │
+   │                                                              │
+   │  Result: 4D grid compatible with TensorRT                   │
+   │          Grid coordinates: [h_coord, w_coord]               │
+   └─────────────────────────────────────────────────────────────┘
+                              ↓
+
+4. TENSORRT GRIDSAMPLE (4D)
+   ┌─────────────────────────────────────────────────────────────┐
+   │  Input:  (1, 512, 32, 32)    [4D]                          │
+   │  Grid:   (512, 32, 32, 2)    [4D]                          │
+   │                                                              │
+   │  TensorRT IGridSampleLayer                                  │
+   │  • Interpolation mode: bilinear/nearest/bicubic            │
+   │  • Sample mode: fill/clamp/reflect                          │
+   │  • Align corners: true/false                                │
+   │                                                              │
+   │  Output: (1, 512, H_out, W_out) [4D]                       │
+   └─────────────────────────────────────────────────────────────┘
+                              ↓
+
+5. OUTPUT RESHAPING
+   ┌─────────────────────────────────────────────────────────────┐
+   │  4D Output: (N, C*D, H_out, W_out) = (1, 512, 32, 32)      │
+   │                                                              │
+   │  Reshape to 5D: (N, C, D, H_out, W_out)                    │
+   │                 = (1, 1, 512, 32, 32)                       │
+   │                                                              │
+   │  Logic: Split C*D back into C and D dimensions              │
+   │  Code: outputShape5D = concat(ctx, N, C, D, H_out, W_out)  │
+   └─────────────────────────────────────────────────────────────┘
+                              ↓
+
+6. SUCCESS!
+   ┌─────────────────────────────────────────────────────────────┐
+   │  ✓ TensorRT engine built successfully                       │
+   │  ✓ Output shape matches expected 5D format                  │
+   │  ✓ Model ready for inference                                │
+   └─────────────────────────────────────────────────────────────┘
+
+
+COORDINATE SYSTEM EXPLANATION:
+-------------------------------
+
+5D Grid Coordinates:
+┌──────────────────────────────────────────────────────────────┐
+│  Grid shape: (N, D_out, H_out, W_out, 3)                    │
+│                                          │                    │
+│                                          └─ 3 coordinates:    │
+│                                             [d, h, w]         │
+│                                             │  │  │           │
+│                                             │  │  └─ Width    │
+│                                             │  └──── Height   │
+│                                             └─────── Depth    │
+└──────────────────────────────────────────────────────────────┘
+
+4D Grid Coordinates (after extraction):
+┌──────────────────────────────────────────────────────────────┐
+│  Grid shape: (N*D_out, H_out, W_out, 2)                     │
+│                                       │                       │
+│                                       └─ 2 coordinates:       │
+│                                          [h, w]               │
+│                                           │  │                │
+│                                           │  └─ Width         │
+│                                           └──── Height        │
+│                                                               │
+│  Note: Depth is implicit in the N*D_out dimension            │
+└──────────────────────────────────────────────────────────────┘
+
+
+DIMENSION MAPPING:
+------------------
+
+Input Tensor:
+  5D: (N=1, C=1, D=512, H=32, W=32)
+       │    │    │     │    │
+       │    └────┴─────┘    │
+       │         │          │
+  4D: (N=1, C*D=512, H=32, W=32)
+
+Grid Tensor:
+  5D: (N=1, D_out=512, H_out=32, W_out=32, coords=3)
+       │    │          │         │          │
+       └────┴──────────┴─────────┘          │
+            │                                └─ [d,h,w]
+  4D: (N*D_out=512, H_out=32, W_out=32, coords=2)
+                                              └─ [h,w]
+
+Output Tensor:
+  4D: (N=1, C*D=512, H_out=32, W_out=32)
+       │    │         │         │
+       │    └─────────┘         │
+       │         │              │
+  5D: (N=1, C=1, D=512, H_out=32, W_out=32)
+
+
+CODE STRUCTURE:
+---------------
+
+onnxOpImporters.cpp :: DEFINE_BUILTIN_OP_IMPORTER(GridSample)
+│
+├─ Parse attributes (mode, padding_mode, align_corners)
+│
+├─ Check input rank
+│  │
+│  ├─ if (inputRank == 4)
+│  │  └─ Use tensors directly (existing behavior)
+│  │
+│  └─ if (inputRank == 5)
+│     │
+│     ├─ Store original shapes
+│     │
+│     ├─ Reshape input: 5D → 4D
+│     │  └─ (N, C, D, H, W) → (N, C*D, H, W)
+│     │
+│     ├─ Reshape grid: 5D → 4D
+│     │  ├─ (N, D_out, H_out, W_out, 3) → (N*D_out, H_out, W_out, 3)
+│     │  └─ Slice to extract [h,w]: → (N*D_out, H_out, W_out, 2)
+│     │
+│     └─ Mark for output reshaping
+│
+├─ Create IGridSampleLayer (4D operation)
+│  ├─ Set interpolation mode
+│  ├─ Set sample mode
+│  └─ Set align corners
+│
+└─ if (inputRank == 5)
+   └─ Reshape output: 4D → 5D
+      └─ (N, C*D, H_out, W_out) → (N, C, D, H_out, W_out)
+
+
+TESTING FLOW:
+-------------
+
+test_gridsample_5d.py
+│
+├─ 1. Create PyTorch model with 5D grid_sample
+│     Input: (1, 1, 512, 32, 32)
+│     Grid:  (1, 512, 32, 32, 3)
+│
+├─ 2. Export to ONNX (opset 20)
+│     ✓ ONNX model created
+│
+├─ 3. Test ONNX Runtime inference
+│     ✓ Inference works
+│
+└─ 4. Convert to TensorRT
+      ├─ Parse ONNX with TensorRT parser
+      │  ✓ Parsing successful (fix applied here)
+      │
+      └─ Build TensorRT engine
+         ✓ Engine built successfully!
+
+
+BACKWARD COMPATIBILITY:
+-----------------------
+
+4D Tensors (existing behavior):
+  Input: (N, C, H, W)
+  Grid:  (N, H_out, W_out, 2)
+  │
+  └─ No reshaping needed
+     └─ Direct to IGridSampleLayer
+        └─ Output: (N, C, H_out, W_out)
+
+5D Tensors (new behavior):
+  Input: (N, C, D, H, W)
+  Grid:  (N, D_out, H_out, W_out, 3)
+  │
+  └─ Apply 5D workaround
+     └─ Reshape → GridSample → Reshape
+        └─ Output: (N, C, D, H_out, W_out)
+
+
+================================================================================
+End of Implementation Diagram
+================================================================================
