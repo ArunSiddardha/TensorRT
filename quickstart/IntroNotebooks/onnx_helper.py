@@ -83,7 +83,7 @@ class ONNXClassifierWrapper:
             self.allocate_memory(batch)
 
         # transfer input data to device
-        err = cudart.cudaMemcpyAsync(
+        err, = cudart.cudaMemcpyAsync(
             self.d_input, batch.ctypes.data, batch.nbytes, cudart.cudaMemcpyKind.cudaMemcpyHostToDevice, self.stream
         )
         if err != cudart.cudaError_t.cudaSuccess:
