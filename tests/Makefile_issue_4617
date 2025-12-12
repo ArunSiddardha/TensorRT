@@ -1,0 +1,49 @@
+# Makefile for Issue #4617 Test Suite
+# Tests dynamic loading/unloading of TensorRT library
+
+CXX := g++
+CXXFLAGS := -std=c++14 -Wall -Wextra -O2
+LDFLAGS := -ldl -pthread
+
+# Test executable
+TEST_EXEC := test_issue_4617
+
+# Source files
+TEST_SRC := test_issue_4617_reproducer.cpp
+
+# Build targets
+.PHONY: all clean test
+
+all: $(TEST_EXEC)
+
+$(TEST_EXEC): $(TEST_SRC)
+	$(CXX) $(CXXFLAGS) -o $@ $< $(LDFLAGS)
+	@echo "Built test executable: $(TEST_EXEC)"
+
+test: $(TEST_EXEC)
+	@echo "Running Issue #4617 test suite..."
+	@echo "Note: This test requires TensorRT 10.x to be installed"
+	@echo "      and libnvinfer.so.10 to be in LD_LIBRARY_PATH"
+	@echo ""
+	LD_LIBRARY_PATH=$(LD_LIBRARY_PATH):. ./$(TEST_EXEC)
+
+clean:
+	rm -f $(TEST_EXEC)
+	@echo "Cleaned test artifacts"
+
+help:
+	@echo "Issue #4617 Test Suite Makefile"
+	@echo ""
+	@echo "Targets:"
+	@echo "  all    - Build the test executable (default)"
+	@echo "  test   - Build and run the tests"
+	@echo "  clean  - Remove built artifacts"
+	@echo "  help   - Show this help message"
+	@echo ""
+	@echo "Requirements:"
+	@echo "  - TensorRT 10.x installed"
+	@echo "  - libnvinfer.so.10 in LD_LIBRARY_PATH"
+	@echo ""
+	@echo "Example usage:"
+	@echo "  make -f Makefile_issue_4617"
+	@echo "  make -f Makefile_issue_4617 test"
