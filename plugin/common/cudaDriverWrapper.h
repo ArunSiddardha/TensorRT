@@ -46,6 +46,12 @@ public:
 
     CUresult cuGetErrorString(CUresult error, char const** pStr) const;
 
+    CUresult cuInit(uint32_t flags) const;
+
+    CUresult cuCtxGetCurrent(CUcontext* pctx) const;
+
+    CUresult cuDevicePrimaryCtxRetain(CUcontext* pctx, CUdevice dev) const;
+
     CUresult cuFuncSetAttribute(CUfunction hfunc, CUfunction_attribute attrib, int32_t value) const;
 
     CUresult cuLinkComplete(CUlinkState state, void** cubinOut, size_t* sizeOut) const;
@@ -95,6 +101,9 @@ public:
 
 private:
     void* handle;
+    CUresult (*_cuInit)(uint32_t);
+    CUresult (*_cuCtxGetCurrent)(CUcontext*);
+    CUresult (*_cuDevicePrimaryCtxRetain)(CUcontext*, CUdevice);
     CUresult (*_cuGetErrorName)(CUresult, char const**);
     CUresult (*_cuGetErrorString)(CUresult, char const**);
     CUresult (*_cuFuncSetAttribute)(CUfunction, CUfunction_attribute, int32_t);
@@ -138,6 +147,58 @@ inline void cuErrCheck_(CUresult stat, CUDADriverWrapper const& wrap, char const
     }
 }
 
+//! Ensure CUDA Driver API is initialized and a context exists
+//! This function should be called before any CUDA Driver API operations that require a context
+//! Returns true if initialization was successful, false otherwise
+inline bool ensureCudaInitialized(CUDADriverWrapper const& wrap)
+{
+    // Initialize CUDA Driver API if not already initialized
+    CUresult initResult = wrap.cuInit(0);
+    if (initResult != CUDA_SUCCESS && initResult != CUDA_ERROR_ALREADY_INITIALIZED)
+    {
+        char const* msg = nullptr;
+        wrap.cuGetErrorName(initResult, &msg);
+        fprintf(stderr, "CUDA Initialization Error: %s\n", msg);
+        return false;
+    }
+
+    // Check if a context exists on the current thread
+    CUcontext currentCtx = nullptr;
+    CUresult ctxResult = wrap.cuCtxGetCurrent(&currentCtx);
+    if (ctxResult != CUDA_SUCCESS)
+    {
+        char const* msg = nullptr;
+        wrap.cuGetErrorName(ctxResult, &msg);
+        fprintf(stderr, "CUDA Context Check Error: %s\n", msg);
+        return false;
+    }
+
+    // If no context exists, create/retain the primary context for the current device
+    if (currentCtx == nullptr)
+    {
+        int32_t deviceId = 0;
+        cudaError_t cudaErr = cudaGetDevice(&deviceId);
+        if (cudaErr != cudaSuccess)
+        {
+            fprintf(stderr, "CUDA Get Device Error: %s\n", cudaGetErrorString(cudaErr));
+            return false;
+        }
+
+        // Retain the primary context for this device
+        CUcontext primaryCtx = nullptr;
+        CUresult retainResult = wrap.cuDevicePrimaryCtxRetain(&primaryCtx, deviceId);
+        if (retainResult != CUDA_SUCCESS)
+        {
+            char const* msg = nullptr;
+            wrap.cuGetErrorName(retainResult, &msg);
+            fprintf(stderr, "CUDA Primary Context Retain Error: %s\n", msg);
+            return false;
+        }
+    }
+
+    return true;
+}
+
 //! Return CUDA major version
 constexpr int32_t getCudaLibVersionMaj() noexcept
 {
@@ -164,6 +225,13 @@ public:
         , mDriverWrapper(&driverWrapper)
         , mLoadResult(CUDA_ERROR_NOT_INITIALIZED)
     {
+        // Ensure CUDA is initialized and a context exists before loading the module
+        if (!ensureCudaInitialized(driverWrapper))
+        {
+            mLoadResult = CUDA_ERROR_NOT_INITIALIZED;
+            return;
+        }
+
         mLoadResult = mDriverWrapper->cuModuleLoadData(&mModule, image);
     }
 

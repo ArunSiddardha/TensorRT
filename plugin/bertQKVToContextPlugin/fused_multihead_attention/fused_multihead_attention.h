@@ -93,6 +93,12 @@ public:
                 }
                 else
                 {
+                    // Ensure CUDA is initialized before loading module
+                    if (!nvinfer1::ensureCudaInitialized(mDriver))
+                    {
+                        // Skip this kernel if CUDA initialization fails
+                        continue;
+                    }
                     cuErrCheck(mDriver.cuModuleLoadData(&hmod, kernelMeta.mCubin), mDriver);
                     mModules.insert(std::make_pair(kernelMeta.mCubin, hmod));
                 }
