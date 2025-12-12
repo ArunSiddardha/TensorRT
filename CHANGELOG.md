@@ -1,5 +1,12 @@
 # TensorRT OSS Release Changelog
 
+## Unreleased
+- Documentation improvements
+  - Added comprehensive Ubuntu installation guide for Debian packages (addresses issue #4593)
+  - Added installation helper script for Ubuntu systems (`docker/install_tensorrt_deb.sh`)
+  - Updated README with quick installation instructions and troubleshooting reference
+  - Documented correct package names for TensorRT 10.13.3.9+ to avoid wildcard installation issues
+
 ## 10.14 GA - 2025-11-7
 - Sample changes
   - Replace all pycuda usages with cuda-python APIs
