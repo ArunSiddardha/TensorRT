@@ -6,6 +6,7 @@ This repository contains the Open Source Software (OSS) components of NVIDIA Ten
 
 - For code contributions to TensorRT-OSS, please see our [Contribution Guide](CONTRIBUTING.md) and [Coding Guidelines](CODING-GUIDELINES.md).
 - For a summary of new additions and updates shipped with TensorRT-OSS releases, please refer to the [Changelog](CHANGELOG.md).
+- For frequently asked questions about TensorRT, including version numbering and compatibility, see our [FAQ](FAQ.md).
 - For business inquiries, please contact [researchinquiries@nvidia.com](mailto:researchinquiries@nvidia.com)
 - For press and other inquiries, please contact Hector Marinez at [hmarinez@nvidia.com](mailto:hmarinez@nvidia.com)
 
@@ -237,6 +238,7 @@ For Linux platforms, we recommend that you generate a docker container for build
 - [TensorRT ONNX Tools](https://docs.nvidia.com/deeplearning/tensorrt/index.html#tools)
 - [TensorRT Discussion Forums](https://devtalk.nvidia.com/default/board/304/tensorrt/)
 - [TensorRT Release Notes](https://docs.nvidia.com/deeplearning/tensorrt/release-notes/index.html)
+- [TensorRT FAQ](FAQ.md) - Frequently asked questions about version numbering, compatibility, and more
 
 ## Known Issues
 
