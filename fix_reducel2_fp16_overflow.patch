@@ -1,0 +1,52 @@
+diff --git a/onnxOpImporters.cpp b/onnxOpImporters.cpp
+index d3e644b..b12fe3e 100644
+--- a/onnxOpImporters.cpp
++++ b/onnxOpImporters.cpp
+@@ -4748,9 +4748,27 @@ DEFINE_BUILTIN_OP_IMPORTER(ReduceL2)
+         RETURN_IDENTITY(inputs.at(0), node, nodeIdx);
+     }
+ 
++    // Store original input type to cast back after computation
++    nvinfer1::ITensor& inputTensor = convertToTensor(inputs.at(0), ctx);
++    nvinfer1::DataType const originalType = inputTensor.getType();
++    
+     auto sum_sqr_result = importReduceSumSquare(ctx, node, nodeIdx, inputs);
+     TensorOrWeights sum_sqr = sum_sqr_result.at(0);
+-    return unaryHelper(ctx, node, nodeIdx, sum_sqr, nvinfer1::UnaryOperation::kSQRT);
++    auto sqrt_result = unaryHelper(ctx, node, nodeIdx, sum_sqr, nvinfer1::UnaryOperation::kSQRT);
++    
++    // Cast back to original precision if it was FP16 or BF16
++    bool needsCast = (originalType == nvinfer1::DataType::kHALF || originalType == nvinfer1::DataType::kBF16);
++    if (needsCast && sqrt_result.at(0).is_tensor())
++    {
++        nvinfer1::ITensor* resultTensor = &sqrt_result.at(0).tensor();
++        if (resultTensor->getType() != originalType)
++        {
++            resultTensor = castHelper(ctx, resultTensor, originalType);
++            return {{resultTensor}};
++        }
++    }
++    
++    return sqrt_result;
+ }
+ DEFINE_BUILTIN_OP_IMPORTER(ReduceMax)
+ {
+@@ -4785,7 +4803,17 @@ DEFINE_BUILTIN_OP_IMPORTER(ReduceSumSquare)
+     }
+ 
+     nvinfer1::ITensor& tensor = convertToTensor(inputs.at(0), ctx);
+-    auto* sqr_layer = N_CHECK(ctx->network()->addElementWise(tensor, tensor, nvinfer1::ElementWiseOperation::kPROD));
++    nvinfer1::DataType const inputType = tensor.getType();
++    
++    // Cast to FP32 if input is FP16 or BF16 to avoid overflow when squaring
++    nvinfer1::ITensor* tensorPtr = &tensor;
++    bool needsCast = (inputType == nvinfer1::DataType::kHALF || inputType == nvinfer1::DataType::kBF16);
++    if (needsCast)
++    {
++        tensorPtr = castHelper(ctx, tensorPtr, nvinfer1::DataType::kFLOAT);
++    }
++    
++    auto* sqr_layer = N_CHECK(ctx->network()->addElementWise(*tensorPtr, *tensorPtr, nvinfer1::ElementWiseOperation::kPROD));
+     nvinfer1::ITensor* sqr_tensorPtr = N_CHECK(sqr_layer->getOutput(0));
+     return reduceTensor(ctx, node, nodeIdx, sqr_tensorPtr, nvinfer1::ReduceOperation::kSUM,
+         inputs.size() >= 2 ? inputs.at(1) : TensorOrWeights());
