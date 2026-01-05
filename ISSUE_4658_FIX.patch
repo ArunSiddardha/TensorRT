@@ -1,0 +1,126 @@
+diff --git a/parsers/onnx/onnxOpImporters.cpp b/parsers/onnx/onnxOpImporters.cpp
+index 1234567..abcdefg 100644
+--- a/parsers/onnx/onnxOpImporters.cpp
++++ b/parsers/onnx/onnxOpImporters.cpp
+@@ -1360,6 +1360,72 @@ DEFINE_BUILTIN_OP_IMPORTER(ConvInteger)
+     return {{output}};
+ }
+ 
++// Helper function to detect and bypass QuantizeLinear nodes for ConvTranspose weights
++// This is a workaround for Issue #4658: TensorRT does not support quantized ConvTranspose operations
++// Returns the original unquantized weights if a QuantizeLinear node is detected, otherwise returns the input as-is
++TensorOrWeights bypassQuantizeLinearForConvTranspose(
++    ImporterContext* ctx, 
++    TensorOrWeights& input, 
++    ::ONNX_NAMESPACE::NodeProto const& node, 
++    size_t nodeIdx,
++    bool& wasQuantized)
++{
++    wasQuantized = false;
++    
++    // If input is already weights (not a tensor), return as-is
++    if (!input.is_tensor())
++    {
++        return input;
++    }
++    
++    nvinfer1::ITensor* inputTensor = &input.tensor();
++    nvinfer1::INetworkDefinition* network = ctx->network();
++    
++    // Traverse backwards to find if this tensor comes from a QuantizeLinear node
++    std::unordered_map<nvinfer1::ITensor*, nvinfer1::ILayer*> tensorToLayerMap;
++    
++    // Build a map of tensor outputs to their producing layers
++    int32_t nbLayers = network->getNbLayers();
++    for (int32_t i = 0; i < nbLayers; ++i)
++    {
++        nvinfer1::ILayer* layer = network->getLayer(i);
++        if (layer != nullptr)
++        {
++            for (int32_t j = 0; j < layer->getNbOutputs(); ++j)
++            {
++                tensorToLayerMap[layer->getOutput(j)] = layer;
++            }
++        }
++    }
++    
++    // Check if the input tensor comes from a Quantize layer
++    auto it = tensorToLayerMap.find(inputTensor);
++    if (it != tensorToLayerMap.end())
++    {
++        nvinfer1::ILayer* producingLayer = it->second;
++        
++        // Check if this is a Quantize layer (IQuantizeLayer)
++        if (producingLayer->getType() == nvinfer1::LayerType::kQUANTIZE)
++        {
++            // Get the input to the QuantizeLinear node (the original unquantized weights)
++            nvinfer1::ITensor* unquantizedTensor = producingLayer->getInput(0);
++            
++            // Try to get the weights from the unquantized tensor
++            ShapedWeights unquantizedWeights = getWeightsFromIdentityOrConstant(*network, unquantizedTensor);
++            
++            if (unquantizedWeights.values != nullptr)
++            {
++                wasQuantized = true;
++                LOG_WARNING("ConvTranspose layer '" << getNodeName(node) 
++                    << "' has quantized weights. TensorRT does not support quantized ConvTranspose operations. "
++                    << "Using FP32/FP16 weights instead. This may impact model accuracy.");
++                return TensorOrWeights{unquantizedWeights};
++            }
++        }
++    }
++    
++    return input;
++}
+ 
+ // Backward traverse the graph to retrieve the input weights from the constant node. We allow skipping all cast/identity
+ // nodes until reaching the constant node.
+@@ -1000,10 +1066,21 @@ DEFINE_BUILTIN_OP_IMPORTER(ConvTranspose)
+     ONNXTRT_CHECK_NODE(
+         inputs.size() >= 2, "deconvolution require at least 2 inputs.", node, nodeIdx, ErrorCode::kUNSUPPORTED_NODE);
+ 
+     nvinfer1::ITensor* tensorPtr = &convertToTensor(inputs.at(0), ctx);
+     auto inputType = tensorPtr->getType();
+-    nvinfer1::ITensor* kernelTensorPtr = inputs.at(1).is_tensor() ? &convertToTensor(inputs.at(1), ctx) : nullptr;
++    
++    // Issue #4658 Fix: Detect and bypass QuantizeLinear nodes for ConvTranspose weights
++    // TensorRT does not support quantized ConvTranspose operations, so we use unquantized weights
++    bool kernelWasQuantized = false;
++    TensorOrWeights kernelInput = bypassQuantizeLinearForConvTranspose(ctx, inputs.at(1), node, nodeIdx, kernelWasQuantized);
++    
++    // Update the kernel input to use the potentially unquantized version
++    nvinfer1::ITensor* kernelTensorPtr = nullptr;
++    if (kernelInput.is_tensor())
++    {
++        kernelTensorPtr = &kernelInput.tensor();
++    }
+ 
+     bool const validBias = inputs.size() > 2 && !inputs.at(2).isNullTensor();
+     nvinfer1::ITensor* biasTensorPtr
+@@ -1016,7 +1093,7 @@ DEFINE_BUILTIN_OP_IMPORTER(ConvTranspose)
+         node, nodeIdx, ErrorCode::kUNSUPPORTED_NODE);
+ 
+     // Kernel weights have layout [C, M/group, k1, k2, (k3)]
+-    auto kernelShape = inputs.at(1).shape();
++    auto kernelShape = kernelInput.shape();
+ 
+     bool needReshapeBack = NCWtoNCHW(tensorPtr, dims);
+     NCWtoNCHW(kernelTensorPtr, kernelShape);
+@@ -1140,7 +1217,7 @@ DEFINE_BUILTIN_OP_IMPORTER(ConvTranspose)
+     }
+ 
+     auto const emptyBiasWeights = ShapedWeights::empty(trtDataTypeToONNX(inputType));
+-    auto const kernelWeights = kernelTensorPtr ? nvinfer1::Weights{inputType, nullptr, 0} : inputs.at(1).weights();
++    auto const kernelWeights = kernelTensorPtr ? nvinfer1::Weights{inputType, nullptr, 0} : kernelInput.weights();
+     auto const biasWeights = biasTensorPtr ? nvinfer1::Weights{inputType, nullptr, 0} : staticBiasWeights;
+     // Create a deconvolution layer and set known attributes - strides,ngroups, and dilations
+     // If there is still output padding, remove the bias weights. Bias will be added below.
+@@ -1156,7 +1233,7 @@ DEFINE_BUILTIN_OP_IMPORTER(ConvTranspose)
+     }
+     else
+     {
+-        ctx->network()->setWeightsName(kernelWeights, inputs.at(1).weights().getName());
++        ctx->network()->setWeightsName(kernelWeights, kernelInput.weights().getName());
+     }
+     if (biasTensorPtr)
+     {
