@@ -1,0 +1,15 @@
+# TensorRT NHWC Layout Optimization Requirements
+
+# Core dependencies
+tensorrt>=10.10.0
+numpy>=1.19.0
+onnx>=1.12.0
+onnx-graphsurgeon>=0.3.27
+
+# Optional dependencies for advanced features
+# cuda-python>=12.0.0  # For CUDA operations
+# pycuda>=2021.1  # Alternative CUDA interface
+
+# Development dependencies (optional)
+# pytest>=7.0.0  # For testing
+# black>=22.0.0  # For code formatting
