@@ -16,6 +16,10 @@
   - demoDiffusion:
     - Added support for the Cosmos-Predict2 text2image and video2world pipelines
 
+- Documentation
+  - Added comprehensive documentation and workarounds for Issue #4641: Cask convolution isConsistent check failure with dynamic shapes
+  - See [documents/known_issues/README.md](documents/known_issues/README.md) for details and diagnostic tools
+
 
 ## 10.13.3 GA - 2025-9-8
 - Added support for TensorRT API Capture and Replay feature, see the [developer guide](https://docs.nvidia.com/deeplearning/tensorrt/latest/inference-library/advanced.html) for more information.
