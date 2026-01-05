@@ -47,13 +47,14 @@ log = logging.getLogger("ModelHelper")
 
 
 class DET2GraphSurgeon:
-    def __init__(self, saved_model_path, config_file, weights):
+    def __init__(self, saved_model_path, config_file, weights, input_resolution=1344):
         """
         Constructor of the Model Graph Surgeon object, to do the conversion of a Detectron 2 Mask R-CNN exported model
         to an ONNX-TensorRT parsable model.
         :param saved_model_path: The path pointing to the exported Detectron 2 Mask R-CNN ONNX model.
         :param config_file: The path pointing to the Detectron 2 yaml file which describes the model.
         :param config_file: Weights to load for the Detectron 2 model.
+        :param input_resolution: The fixed input resolution (height and width) for the model. Must be divisible by 32. Default: 1344.
         """
 
         def det2_setup(config_file, weights):
@@ -76,6 +77,12 @@ class DET2GraphSurgeon:
 
         # Set up Detectron 2 model configuration.
         self.det2_cfg = det2_setup(config_file, weights)
+        
+        # Store input resolution (must be divisible by 32 for FPN)
+        self.input_resolution = input_resolution
+        if self.input_resolution % 32 != 0:
+            log.warning(f"Input resolution {self.input_resolution} is not divisible by 32. This may cause issues with FPN layers.")
+        log.info(f"Using input resolution: {self.input_resolution}x{self.input_resolution}")
 
         # Getting model characteristics.
         self.fpn_out_channels = self.det2_cfg.MODEL.FPN.OUT_CHANNELS
@@ -186,7 +193,7 @@ class DET2GraphSurgeon:
         actually match your preprocessing steps. Otherwise, behavior can be unpredictable.
         Additionally, anchors have to be generated for a fixed input dimensions,
         meaning as soon as image leaves a preprocessor and enters predictor.model.backbone() it must have
-        a fixed dimension (1344x1344 in my case) that every single image in dataset must follow, since currently
+        a fixed dimension (e.g., 1344x1344 or 768x768) that every single image in dataset must follow, since currently
         TensorRT plug-ins do not support dynamic shapes.
         """
         # Get Detectron 2 model config and build it.
@@ -203,7 +210,7 @@ class DET2GraphSurgeon:
         inputs = [{"image": image, "height": raw_height, "width": raw_width}]
         images = [x["image"].to(model.device) for x in inputs]
         images = [(x - model.pixel_mean) / model.pixel_std for x in images]
-        imagelist_images = ImageList.from_tensors(images, 1344)
+        imagelist_images = ImageList.from_tensors(images, self.input_resolution)
 
         # Get feature maps from backbone.
         features = predictor.model.backbone(imagelist_images.tensor)
@@ -811,7 +818,7 @@ class DET2GraphSurgeon:
 
 
 def main(args):
-    det2_gs = DET2GraphSurgeon(args.exported_onnx, args.det2_config, args.det2_weights)
+    det2_gs = DET2GraphSurgeon(args.exported_onnx, args.det2_config, args.det2_weights, args.input_resolution)
     det2_gs.update_preprocessor(args.batch_size)
     anchors = det2_gs.get_anchors(args.sample_image)
     det2_gs.process_graph(anchors, args.first_nms_threshold, args.second_nms_threshold)
@@ -843,6 +850,13 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "-b", "--batch_size", help="Batch size for the model", type=int, default=1
+    )
+    parser.add_argument(
+        "-r",
+        "--input_resolution",
+        help="Fixed input resolution (height and width) for the model. Must be divisible by 32. Default: 1344",
+        type=int,
+        default=1344,
     )
     parser.add_argument(
         "-t1",
