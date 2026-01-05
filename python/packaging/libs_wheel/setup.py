@@ -23,7 +23,9 @@ import_package_name = "##TENSORRT_MODULE##_libs"
 
 
 def get_requirements():
-    reqs = [f"cuda-toolkit[cudart] >=##CUDA_MAJOR##,<{##CUDA_MAJOR## + 1}"]
+    # Use nvidia-cuda-runtime instead of deprecated nvidia-cuda-runtime-cu13
+    # The nvidia-cuda-runtime package is the modern replacement that works across CUDA versions
+    reqs = [f"nvidia-cuda-runtime >=##CUDA_MAJOR##,<{##CUDA_MAJOR## + 1}"]
     return reqs
 
 
