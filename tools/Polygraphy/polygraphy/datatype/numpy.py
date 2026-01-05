@@ -41,6 +41,16 @@ def _get_mapping():
         np.bool_: DataType.BOOL,
         np.str_: DataType.STRING,
     }
+    
+    # Add bfloat16 support if available (NumPy 1.24+)
+    if np.is_installed() and np.is_importable():
+        try:
+            bfloat16_dtype = np.dtype('bfloat16')
+            DATATYPE_FROM_NUMPY[bfloat16_dtype] = DataType.BFLOAT16
+        except (TypeError, AttributeError):
+            # bfloat16 not available in this NumPy version
+            pass
+    
     return {np.dtype(key): val for key, val in DATATYPE_FROM_NUMPY.items()}
 
 

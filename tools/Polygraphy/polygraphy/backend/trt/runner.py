@@ -39,27 +39,89 @@ def _make_debug_listener():
             self.debug_tensor_outputs = {}
 
         def process_debug_tensor(self, addr, location, type, shape, name, stream):
-            if type in [util.try_getattr(trt, "fp8"), util.try_getattr(trt, "int4"), util.try_getattr(trt, "fp4"), util.try_getattr(trt, "bfloat16")]:
+            # Check for unsupported datatypes (fp8, int4, fp4)
+            # Note: bfloat16 is now supported by converting to float32
+            if type in [util.try_getattr(trt, "fp8"), util.try_getattr(trt, "int4"), util.try_getattr(trt, "fp4")]:
                 G_LOGGER.warning(f"Not supported datatype for debug tensor in polygraphy: {type}")
                 return
 
             cuda.wrapper().stream_synchronize(stream)
-            datatype = DataType.from_dtype(type)
+            
+            # Handle bfloat16 by converting to float32 for CPU comparison
+            is_bfloat16 = type == util.try_getattr(trt, "bfloat16")
+            if is_bfloat16:
+                # Use float32 as the target datatype for bfloat16 tensors
+                datatype = DataType.FLOAT32
+                source_itemsize = 2  # bfloat16 is 2 bytes
+                G_LOGGER.verbose(f"Converting bfloat16 debug tensor '{name}' to float32 for comparison")
+            else:
+                datatype = DataType.from_dtype(type)
+                source_itemsize = datatype.itemsize
+            
             size = util.volume(shape)
             buffer = np.zeros(shape, dtype=DataType.to_dtype(datatype, "numpy"))
             buffer = util.array.resize_or_reallocate(buffer, size)
-            if location == trt.TensorLocation.HOST:
-                ctypes.memmove(util.array.data_ptr(buffer), addr, size * datatype.itemsize)
-            else:
+            
+            if is_bfloat16:
+                # For bfloat16, we need to copy the data and convert it
+                # Allocate a temporary buffer for the bfloat16 data
+                temp_buffer = cuda.DeviceArray(shape=shape, dtype=np.uint16)
+                
+                if location == trt.TensorLocation.HOST:
+                    # Copy from host to temporary device buffer
+                    cuda.wrapper().memcpy(
+                        dst=util.array.data_ptr(temp_buffer),
+                        src=addr,
+                        nbytes=size * source_itemsize,
+                        kind=cuda.MemcpyKind.HostToDevice,
+                        stream_ptr=stream,
+                    )
+                else:
+                    # Copy from device to temporary device buffer
+                    cuda.wrapper().memcpy(
+                        dst=util.array.data_ptr(temp_buffer),
+                        src=addr,
+                        nbytes=size * source_itemsize,
+                        kind=cuda.MemcpyKind.DeviceToDevice,
+                        stream_ptr=stream,
+                    )
+                
+                cuda.wrapper().stream_synchronize(stream)
+                
+                # Convert bfloat16 to float32 on GPU using a simple kernel or copy to CPU and convert
+                # For simplicity, copy to CPU as uint16 and convert to float32
+                temp_host = np.empty(shape, dtype=np.uint16)
                 cuda.wrapper().memcpy(
-                    dst=util.array.data_ptr(buffer),
-                    src=addr,
-                    nbytes=size * datatype.itemsize,
+                    dst=util.array.data_ptr(temp_host),
+                    src=util.array.data_ptr(temp_buffer),
+                    nbytes=size * source_itemsize,
                     kind=cuda.MemcpyKind.DeviceToHost,
                     stream_ptr=stream,
                 )
                 cuda.wrapper().stream_synchronize(stream)
-            self.debug_tensor_outputs[name] = util.array.resize_or_reallocate(buffer, shape)
+                
+                # Convert bfloat16 (as uint16) to float32
+                # BF16 format: 1 sign bit, 8 exponent bits, 7 mantissa bits
+                # FP32 format: 1 sign bit, 8 exponent bits, 23 mantissa bits
+                # Conversion: shift left by 16 bits (add 16 zero bits to mantissa)
+                buffer = (temp_host.astype(np.uint32) << 16).view(np.float32).reshape(shape)
+                temp_buffer.free()
+            else:
+                # Original logic for other datatypes
+                if location == trt.TensorLocation.HOST:
+                    ctypes.memmove(util.array.data_ptr(buffer), addr, size * source_itemsize)
+                else:
+                    cuda.wrapper().memcpy(
+                        dst=util.array.data_ptr(buffer),
+                        src=addr,
+                        nbytes=size * source_itemsize,
+                        kind=cuda.MemcpyKind.DeviceToHost,
+                        stream_ptr=stream,
+                    )
+                    cuda.wrapper().stream_synchronize(stream)
+                buffer = util.array.resize_or_reallocate(buffer, shape)
+            
+            self.debug_tensor_outputs[name] = buffer
 
     return DebugTensorWriter()
 
