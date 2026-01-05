@@ -16,6 +16,8 @@
 #
 
 import math
+import json
+import os
 
 from polygraphy import mod
 from polygraphy.mod.trt_importer import lazy_import_trt
@@ -35,6 +37,21 @@ class BaseMarker:
         self.good = (
             max_layers + 1
         )  # Pretend marking all the layers gives us good accuracy.
+        self.network = None
+        self.layer_info = []
+
+    def set_network(self, network):
+        """Store network reference and extract layer information."""
+        self.network = network
+        self.layer_info = []
+        for index in range(len(network)):
+            layer = network.get_layer(index)
+            layer_data = {
+                "index": index,
+                "name": layer.name,
+                "type": str(layer.type).split(".")[-1],  # Get just the type name
+            }
+            self.layer_info.append(layer_data)
 
     def select_layers(self):
         if self.direction == "forward":
@@ -53,6 +70,80 @@ class BaseMarker:
         G_LOGGER.finish(
             f"To achieve acceptable accuracy, try running the {which_layers} {self.good} layer(s) in higher precision"
         )
+        
+        # Get the layer indices that should be marked
+        if self.direction == "forward":
+            layer_indices = list(range(0, self.good))
+        else:
+            layer_indices = list(range(self.max_layers - self.good, self.max_layers))
+        
+        # Display detailed layer information
+        if self.layer_info and layer_indices:
+            G_LOGGER.info("\n" + "="*80)
+            G_LOGGER.info("LAYER DETAILS:")
+            G_LOGGER.info("="*80)
+            
+            # Show a summary of first few and last few layers
+            max_display = 10
+            layers_to_show = [self.layer_info[i] for i in layer_indices if i < len(self.layer_info)]
+            
+            if len(layers_to_show) <= max_display * 2:
+                # Show all layers if not too many
+                for layer in layers_to_show:
+                    G_LOGGER.info(f"  Layer {layer['index']:4d}: {layer['name']:50s} [Type: {layer['type']}]")
+            else:
+                # Show first few and last few
+                G_LOGGER.info(f"Showing first {max_display} and last {max_display} layers (total: {len(layers_to_show)} layers):\n")
+                for layer in layers_to_show[:max_display]:
+                    G_LOGGER.info(f"  Layer {layer['index']:4d}: {layer['name']:50s} [Type: {layer['type']}]")
+                G_LOGGER.info(f"  ... ({len(layers_to_show) - 2*max_display} layers omitted) ...")
+                for layer in layers_to_show[-max_display:]:
+                    G_LOGGER.info(f"  Layer {layer['index']:4d}: {layer['name']:50s} [Type: {layer['type']}]")
+            
+            # Save detailed layer information to a JSON file
+            output_file = "polygraphy_precision_layers.json"
+            layer_data = {
+                "summary": {
+                    "total_layers_to_mark": len(layers_to_show),
+                    "direction": self.direction,
+                    "layer_range": f"{layer_indices[0]}-{layer_indices[-1]}" if layer_indices else "none"
+                },
+                "layers": layers_to_show
+            }
+            
+            try:
+                with open(output_file, "w") as f:
+                    json.dump(layer_data, f, indent=2)
+                G_LOGGER.info(f"\n{'-'*80}")
+                G_LOGGER.info(f"Detailed layer information saved to: {output_file}")
+                G_LOGGER.info(f"{'-'*80}\n")
+            except Exception as e:
+                G_LOGGER.warning(f"Could not save layer information to file: {e}")
+            
+            # Provide usage guidance
+            G_LOGGER.info("="*80)
+            G_LOGGER.info("HOW TO USE THIS INFORMATION:")
+            G_LOGGER.info("="*80)
+            G_LOGGER.info("Option 1: Use --layer-precisions flag")
+            G_LOGGER.info("  You can specify individual layers to run in higher precision:")
+            
+            # Generate example command with a few layer names
+            example_layers = layers_to_show[:min(3, len(layers_to_show))]
+            layer_names = " ".join([f"{layer['name']}:float32" for layer in example_layers])
+            if len(layers_to_show) > 3:
+                layer_names += " ..."
+            
+            G_LOGGER.info(f"  polygraphy run model.onnx --trt --fp16 \\")
+            G_LOGGER.info(f"    --layer-precisions {layer_names}")
+            
+            G_LOGGER.info("\nOption 2: Use a network postprocessing script")
+            G_LOGGER.info("  Create a Python script to programmatically set layer precisions.")
+            G_LOGGER.info("  See: examples/cli/run/08_adding_precision_constraints/add_constraints.py")
+            
+            G_LOGGER.info("\nOption 3: Review the JSON file")
+            G_LOGGER.info(f"  Open '{output_file}' to see all layer details")
+            G_LOGGER.info("  and create a custom script to apply precision constraints.")
+            G_LOGGER.info("="*80 + "\n")
 
 
 class BisectMarker(BaseMarker):
@@ -207,6 +298,9 @@ class Precision(BaseCheckerSubtool):
             self.layer_marker = LinearMarker(len(network), args.direction)
         elif args.mode == "bisect":
             self.layer_marker = BisectMarker(len(network), args.direction)
+
+        # Store network information in the marker for detailed reporting
+        self.layer_marker.set_network(network)
 
         self.original_precisions = {}
         for index, layer in enumerate(network):
