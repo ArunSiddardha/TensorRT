@@ -354,10 +354,14 @@ __global__ void ms_deformable_im2col_gpu_kernel(int32_t const n, scalar_t const*
                 scalar_t const locH = dataSamplingLoc[dataLocWPtr + 1];
                 scalar_t const weight = dataAttnWeight[dataWeightPtr];
 
-                scalar_t const hIm = locH * spatialH - 0.5;
-                scalar_t const wIm = locW * spatialW - 0.5;
+                scalar_t const hIm = locH * spatialH - scalar_t(0.5);
+                scalar_t const wIm = locW * spatialW - scalar_t(0.5);
 
-                if (hIm > -1 && wIm > -1 && hIm < spatialH && wIm < spatialW)
+                // Relaxed boundary check with epsilon tolerance for numerical stability
+                // This ensures consistency with ONNX runtime grid_sample behavior
+                constexpr scalar_t kEPSILON = scalar_t(1e-5);
+                if (hIm > scalar_t(-1.0) - kEPSILON && wIm > scalar_t(-1.0) - kEPSILON && 
+                    hIm < scalar_t(spatialH) + kEPSILON && wIm < scalar_t(spatialW) + kEPSILON)
                 {
                     col += ms_deform_attn_im2col_bilinear(
                                dataValuePtr, spatialH, spatialW, numHeads, channels, hIm, wIm, mCol, cCol)
@@ -396,6 +400,7 @@ __global__ void ms_deformable_im2col_gpu_kernel<__half>(int32_t const n, __half 
         int32_t const dataValuePtrInitOffset = bCol * spatialSize * qidStride;
         __half const kZERO_POINT_FIVE = __float2half(0.5f);
         __half const kMINUS_ONE = __float2half(-1.0f);
+        __half const kEPSILON = __float2half(1e-5f);
         __half const kZERO = __int2half_rz(0);
         __half tpVal = kZERO;
         __half col = kZERO;
@@ -418,8 +423,15 @@ __global__ void ms_deformable_im2col_gpu_kernel<__half>(int32_t const n, __half 
                 __half const hIm = __hsub(__hmul(locH, spatialHHalf), kZERO_POINT_FIVE);
                 __half const wIm = __hsub(__hmul(locW, spatialWHalf), kZERO_POINT_FIVE);
 
-                if (__hgt(hIm, kMINUS_ONE) && __hgt(wIm, kMINUS_ONE) && __hlt(hIm, spatialHHalf)
-                    && __hlt(wIm, spatialWHalf))
+                // Relaxed boundary check with epsilon tolerance for FP16 numerical stability
+                // This ensures consistency with ONNX runtime grid_sample behavior
+                __half const hLowerBound = __hsub(kMINUS_ONE, kEPSILON);
+                __half const wLowerBound = __hsub(kMINUS_ONE, kEPSILON);
+                __half const hUpperBound = __hadd(spatialHHalf, kEPSILON);
+                __half const wUpperBound = __hadd(spatialWHalf, kEPSILON);
+                
+                if (__hgt(hIm, hLowerBound) && __hgt(wIm, wLowerBound) && __hlt(hIm, hUpperBound)
+                    && __hlt(wIm, wUpperBound))
                 {
                     tpVal = ms_deform_attn_im2col_bilinear(
                         dataValuePtr, spatialH, spatialW, numHeads, channels, hIm, wIm, mCol, cCol);
@@ -429,8 +441,15 @@ __global__ void ms_deformable_im2col_gpu_kernel<__half>(int32_t const n, __half 
                 __half const hIm = __float2half(__half2float(locH) * __half2float(spatialHHalf) - __half2float(kZERO_POINT_FIVE));
                 __half const wIm = __float2half(__half2float(locW) * __half2float(spatialWHalf) - __half2float(kZERO_POINT_FIVE));
 
-                if((__half2float(hIm)>__half2float(kMINUS_ONE)) && (__half2float(wIm)>__half2float(kMINUS_ONE))
-                    && (__half2float(hIm)<__half2float(spatialHHalf)) && (__half2float(wIm)<__half2float(spatialWHalf)))
+                // Relaxed boundary check with epsilon tolerance for FP16 numerical stability
+                float const hImFloat = __half2float(hIm);
+                float const wImFloat = __half2float(wIm);
+                float const spatialHFloat = __half2float(spatialHHalf);
+                float const spatialWFloat = __half2float(spatialWHalf);
+                float const epsilon = 1e-5f;
+                
+                if((hImFloat > -1.0f - epsilon) && (wImFloat > -1.0f - epsilon)
+                    && (hImFloat < spatialHFloat + epsilon) && (wImFloat < spatialWFloat + epsilon))
                 {
                     tpVal = ms_deform_attn_im2col_bilinear(
                         dataValuePtr, spatialH, spatialW, numHeads, channels, hIm, wIm, mCol, cCol);
@@ -496,12 +515,15 @@ __global__ void ms_deformable_col2im_gpu_kernel_shm_blocksize_aware_reduce_v1(in
                 scalar_t const locH = dataSamplingLoc[dataLocWPtr + 1];
                 scalar_t const weight = dataAttnWeight[dataWeightPtr];
 
-                scalar_t const hIm = locH * spatialH - 0.5;
-                scalar_t const wIm = locW * spatialW - 0.5;
+                scalar_t const hIm = locH * spatialH - scalar_t(0.5);
+                scalar_t const wIm = locW * spatialW - scalar_t(0.5);
                 *(cacheGradSamplingLoc + (threadIdx.x << 1)) = 0;
                 *(cacheGradSamplingLoc + ((threadIdx.x << 1) + 1)) = 0;
                 *(cacheGradAttnWeight + threadIdx.x) = 0;
-                if (hIm > -1 && wIm > -1 && hIm < spatialH && wIm < spatialW)
+                // Relaxed boundary check with epsilon tolerance for numerical stability
+                constexpr scalar_t kEPSILON = scalar_t(1e-5);
+                if (hIm > scalar_t(-1.0) - kEPSILON && wIm > scalar_t(-1.0) - kEPSILON && 
+                    hIm < scalar_t(spatialH) + kEPSILON && wIm < scalar_t(spatialW) + kEPSILON)
                 {
                     ms_deform_attn_col2im_bilinear(dataValuePtr, spatialH, spatialW, numHeads, channels, hIm, wIm, mCol,
                         cCol, topGrad, weight, gradValuePtr, cacheGradSamplingLoc + (threadIdx.x << 1),
@@ -587,12 +609,15 @@ __global__ void ms_deformable_col2im_gpu_kernel_shm_blocksize_aware_reduce_v2(in
                 scalar_t const locH = dataSamplingLoc[dataLocWPtr + 1];
                 scalar_t const weight = dataAttnWeight[dataWeightPtr];
 
-                scalar_t const hIm = locH * spatialH - 0.5;
-                scalar_t const wIm = locW * spatialW - 0.5;
+                scalar_t const hIm = locH * spatialH - scalar_t(0.5);
+                scalar_t const wIm = locW * spatialW - scalar_t(0.5);
                 *(cacheGradSamplingLoc + (threadIdx.x << 1)) = 0;
                 *(cacheGradSamplingLoc + ((threadIdx.x << 1) + 1)) = 0;
                 *(cacheGradAttnWeight + threadIdx.x) = 0;
-                if (hIm > -1 && wIm > -1 && hIm < spatialH && wIm < spatialW)
+                // Relaxed boundary check with epsilon tolerance for numerical stability
+                constexpr scalar_t kEPSILON = scalar_t(1e-5);
+                if (hIm > scalar_t(-1.0) - kEPSILON && wIm > scalar_t(-1.0) - kEPSILON && 
+                    hIm < scalar_t(spatialH) + kEPSILON && wIm < scalar_t(spatialW) + kEPSILON)
                 {
                     ms_deform_attn_col2im_bilinear(dataValuePtr, spatialH, spatialW, numHeads, channels, hIm, wIm, mCol,
                         cCol, topGrad, weight, gradValuePtr, cacheGradSamplingLoc + (threadIdx.x << 1),
@@ -682,12 +707,15 @@ __global__ void ms_deformable_col2im_gpu_kernel_shm_reduce_v1(int32_t const n, s
                 scalar_t const locH = dataSamplingLoc[dataLocWPtr + 1];
                 scalar_t const weight = dataAttnWeight[dataWeightPtr];
 
-                scalar_t const hIm = locH * spatialH - 0.5;
-                scalar_t const wIm = locW * spatialW - 0.5;
+                scalar_t const hIm = locH * spatialH - scalar_t(0.5);
+                scalar_t const wIm = locW * spatialW - scalar_t(0.5);
                 *(cacheGradSamplingLoc + (threadIdx.x << 1)) = 0;
                 *(cacheGradSamplingLoc + ((threadIdx.x << 1) + 1)) = 0;
                 *(cacheGradAttnWeight + threadIdx.x) = 0;
-                if (hIm > -1 && wIm > -1 && hIm < spatialH && wIm < spatialW)
+                // Relaxed boundary check with epsilon tolerance for numerical stability
+                constexpr scalar_t kEPSILON = scalar_t(1e-5);
+                if (hIm > scalar_t(-1.0) - kEPSILON && wIm > scalar_t(-1.0) - kEPSILON && 
+                    hIm < scalar_t(spatialH) + kEPSILON && wIm < scalar_t(spatialW) + kEPSILON)
                 {
                     ms_deform_attn_col2im_bilinear(dataValuePtr, spatialH, spatialW, numHeads, channels, hIm, wIm, mCol,
                         cCol, topGrad, weight, gradValuePtr, cacheGradSamplingLoc + (threadIdx.x << 1),
@@ -774,12 +802,15 @@ __global__ void ms_deformable_col2im_gpu_kernel_shm_reduce_v2(int32_t const n, s
                 scalar_t const locH = dataSamplingLoc[dataLocWPtr + 1];
                 scalar_t const weight = dataAttnWeight[dataWeightPtr];
 
-                scalar_t const hIm = locH * spatialH - 0.5;
-                scalar_t const wIm = locW * spatialW - 0.5;
+                scalar_t const hIm = locH * spatialH - scalar_t(0.5);
+                scalar_t const wIm = locW * spatialW - scalar_t(0.5);
                 *(cacheGradSamplingLoc + (threadIdx.x << 1)) = 0;
                 *(cacheGradSamplingLoc + ((threadIdx.x << 1) + 1)) = 0;
                 *(cacheGradAttnWeight + threadIdx.x) = 0;
-                if (hIm > -1 && wIm > -1 && hIm < spatialH && wIm < spatialW)
+                // Relaxed boundary check with epsilon tolerance for numerical stability
+                constexpr scalar_t kEPSILON = scalar_t(1e-5);
+                if (hIm > scalar_t(-1.0) - kEPSILON && wIm > scalar_t(-1.0) - kEPSILON && 
+                    hIm < scalar_t(spatialH) + kEPSILON && wIm < scalar_t(spatialW) + kEPSILON)
                 {
                     ms_deform_attn_col2im_bilinear(dataValuePtr, spatialH, spatialW, numHeads, channels, hIm, wIm, mCol,
                         cCol, topGrad, weight, gradValuePtr, cacheGradSamplingLoc + (threadIdx.x << 1),
@@ -875,12 +906,15 @@ __global__ void ms_deformable_col2im_gpu_kernel_shm_reduce_v2_multi_blocks(int32
                 scalar_t const locH = dataSamplingLoc[dataLocWPtr + 1];
                 scalar_t const weight = dataAttnWeight[dataWeightPtr];
 
-                scalar_t const hIm = locH * spatialH - 0.5;
-                scalar_t const wIm = locW * spatialW - 0.5;
+                scalar_t const hIm = locH * spatialH - scalar_t(0.5);
+                scalar_t const wIm = locW * spatialW - scalar_t(0.5);
                 *(cacheGradSamplingLoc + (threadIdx.x << 1)) = 0;
                 *(cacheGradSamplingLoc + ((threadIdx.x << 1) + 1)) = 0;
                 *(cacheGradAttnWeight + threadIdx.x) = 0;
-                if (hIm > -1 && wIm > -1 && hIm < spatialH && wIm < spatialW)
+                // Relaxed boundary check with epsilon tolerance for numerical stability
+                constexpr scalar_t kEPSILON = scalar_t(1e-5);
+                if (hIm > scalar_t(-1.0) - kEPSILON && wIm > scalar_t(-1.0) - kEPSILON && 
+                    hIm < scalar_t(spatialH) + kEPSILON && wIm < scalar_t(spatialW) + kEPSILON)
                 {
                     ms_deform_attn_col2im_bilinear(dataValuePtr, spatialH, spatialW, numHeads, channels, hIm, wIm, mCol,
                         cCol, topGrad, weight, gradValuePtr, cacheGradSamplingLoc + (threadIdx.x << 1),
@@ -972,9 +1006,12 @@ __global__ void ms_deformable_col2im_gpu_kernel_gm(int32_t const n, scalar_t con
                 scalar_t const locH = dataSamplingLoc[dataLocWPtr + 1];
                 scalar_t const weight = dataAttnWeight[dataWeightPtr];
 
-                scalar_t const hIm = locH * spatialH - 0.5;
-                scalar_t const wIm = locW * spatialW - 0.5;
-                if (hIm > -1 && wIm > -1 && hIm < spatialH && wIm < spatialW)
+                scalar_t const hIm = locH * spatialH - scalar_t(0.5);
+                scalar_t const wIm = locW * spatialW - scalar_t(0.5);
+                // Relaxed boundary check with epsilon tolerance for numerical stability
+                constexpr scalar_t kEPSILON = scalar_t(1e-5);
+                if (hIm > scalar_t(-1.0) - kEPSILON && wIm > scalar_t(-1.0) - kEPSILON && 
+                    hIm < scalar_t(spatialH) + kEPSILON && wIm < scalar_t(spatialW) + kEPSILON)
                 {
                     ms_deform_attn_col2im_bilinear_gm(dataValuePtr, spatialH, spatialW, numHeads, channels, hIm, wIm,
                         mCol, cCol, topGrad, weight, gradValuePtr, gradSamplingLoc, gradAttnWeight);
