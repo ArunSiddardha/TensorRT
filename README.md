@@ -13,7 +13,13 @@ Need enterprise support? NVIDIA global support is available for TensorRT with th
 
 Join the [TensorRT and Triton community](https://www.nvidia.com/en-us/deep-learning-ai/triton-tensorrt-newsletter/) and stay current on the latest product updates, bug fixes, content, best practices, and more.
 
-# Prebuilt TensorRT Python Package
+# Installation
+
+## Ubuntu 24.04 Users
+
+**Important**: If you are installing TensorRT on Ubuntu 24.04, please refer to our [Ubuntu Installation Guide](INSTALLATION_UBUNTU.md) for detailed instructions and workarounds for known package repository issues.
+
+## Prebuilt TensorRT Python Package
 
 We provide the TensorRT Python package for an easy installation. \
 To install:
@@ -240,4 +246,5 @@ For Linux platforms, we recommend that you generate a docker container for build
 
 ## Known Issues
 
-- Please refer to [TensorRT Release Notes](https://docs.nvidia.com/deeplearning/tensorrt/release-notes)
+- For installation issues on Ubuntu 24.04, see [KNOWN_ISSUES.md](KNOWN_ISSUES.md)
+- For runtime and other issues, please refer to [TensorRT Release Notes](https://docs.nvidia.com/deeplearning/tensorrt/release-notes)
