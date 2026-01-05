@@ -1,0 +1,28 @@
+{
+  "fp32_operations": [
+    "Softmax",
+    "LayerNormalization",
+    "Exp",
+    "Log"
+  ],
+  "fp16_operations": [
+    "Gemm",
+    "MatMul",
+    "Conv",
+    "Relu"
+  ],
+  "statistics": {
+    "Softmax": {
+      "fp32": 100,
+      "fp16": 0
+    },
+    "LayerNormalization": {
+      "fp32": 100,
+      "fp16": 0
+    },
+    "Gemm": {
+      "fp32": 0,
+      "fp16": 100
+    }
+  }
+}

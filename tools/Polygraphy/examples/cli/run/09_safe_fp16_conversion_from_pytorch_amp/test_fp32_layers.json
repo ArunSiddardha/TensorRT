@@ -1,0 +1,22 @@
+{
+  "fp32_layers": [
+    "LayerNorm_0",
+    "Softmax_5",
+    "Add_10",
+    "Exp_15"
+  ],
+  "reasons": {
+    "LayerNorm_0": [
+      "Numerically sensitive operation: LayerNormalization"
+    ],
+    "Softmax_5": [
+      "Numerically sensitive operation: Softmax"
+    ],
+    "Add_10": [
+      "Feeds into FP32 operation"
+    ],
+    "Exp_15": [
+      "May produce large values"
+    ]
+  }
+}
