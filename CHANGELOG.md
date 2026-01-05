@@ -1,5 +1,10 @@
 # TensorRT OSS Release Changelog
 
+## Unreleased
+- Python Packaging changes
+  - Fixed pip install failure caused by deprecated `nvidia-cuda-runtime-cu13` dependency (GitHub Issue #4614)
+  - Updated `libs_wheel/setup.py` to use `nvidia-cuda-runtime` instead of `cuda-toolkit[cudart]` to avoid transitive dependencies on deprecated CUDA packages
+
 ## 10.14 GA - 2025-11-7
 - Sample changes
   - Replace all pycuda usages with cuda-python APIs
