@@ -23,7 +23,7 @@ import_package_name = "##TENSORRT_MODULE##_libs"
 
 
 def get_requirements():
-    reqs = [f"cuda-toolkit[cudart] >=##CUDA_MAJOR##,<{##CUDA_MAJOR## + 1}"]
+    reqs = [f"nvidia-cuda-runtime >=##CUDA_MAJOR##,<{##CUDA_MAJOR## + 1}"]
     return reqs
 
 
