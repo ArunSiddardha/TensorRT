@@ -33,7 +33,7 @@ Note: this sample cannot be run on Jetson platforms as `torch.distributed` is no
 The workflow to convert Detectron 2 Mask R-CNN R50-FPN 3x model is basically Detectron 2 → ONNX → TensorRT, and so parts of this process require Detectron 2 to be installed. Official export to ONNX is documented [here](https://detectron2.readthedocs.io/en/latest/tutorials/deployment.html).
 
 ### Detectron 2 Deployment
-Deployment is done through export model script located in `detectron2/tools/deploy/export_model.py` of Detectron 2 [github](https://github.com/facebookresearch/detectron2). Detectron 2 Mask R-CNN R50-FPN 3x model is dynamic with minimum testing dimension size of 800 and maximum of 1333. TensorRT plug-ins used for conversion of this model do not support dynamic shapes, as a result we have to set both height and width of the input tensor to 1344. 1344 instead of 1333 because model requires both height and width of the input tensor to be divisible by 32. In order to export this model with correct 1344x1344 resolution, we have to make a change to `export_model.py`. Currently lines 160-162:
+Deployment is done through export model script located in `detectron2/tools/deploy/export_model.py` of Detectron 2 [github](https://github.com/facebookresearch/detectron2). Detectron 2 Mask R-CNN R50-FPN 3x model is dynamic with minimum testing dimension size of 800 and maximum of 1333. TensorRT plug-ins used for conversion of this model do not support dynamic shapes, as a result we have to set both height and width of the input tensor to a fixed resolution. The default is 1344x1344, but lower resolutions like 768x768 can be used for reduced memory and latency costs. The resolution must be divisible by 32. In order to export this model with the desired resolution, we have to make a change to `export_model.py`. Currently lines 160-162:
 
 ```
 aug = T.ResizeShortestEdge(
@@ -44,11 +44,13 @@ have to be changed to:
 
 ```
 aug = T.ResizeShortestEdge(
-    [1344, 1344], 1344
+    [RESOLUTION, RESOLUTION], RESOLUTION
 )
 ```
 
-Export script takes `--sample-image` as one of the arguments. Such image is used to adjust input dimensions and dimensions of tensors for the rest of the network. This sample image has to be an image of 1344x1344 dimensions, which contains at least one detectable by model object. My recommendation is to upsample one of COCO dataset images to 1344x1344. Sample command:
+Where `RESOLUTION` is your desired resolution (e.g., 1344, 768, etc.).
+
+Export script takes `--sample-image` as one of the arguments. Such image is used to adjust input dimensions and dimensions of tensors for the rest of the network. This sample image has to be an image of the desired resolution dimensions (e.g., 1344x1344 or 768x768), which contains at least one detectable by model object. My recommendation is to upsample one of COCO dataset images to the desired resolution. Sample command:
 
 ```
 python detectron2/tools/deploy/export_model.py \
@@ -62,14 +64,14 @@ python detectron2/tools/deploy/export_model.py \
 
 ```
 
-Where `--sample-image` is 1344x1344 image; `--config-file` path to Mask R-CNN R50-FPN 3x config, included with detectron2; `MODEL.WEIGHTS` are weights of Mask R-CNN R50-FPN 3x that can be downloaded [here](https://github.com/facebookresearch/detectron2/blob/main/MODEL_ZOO.md). Resulted `model.onnx` will be an input to conversion script.
+Where `--sample-image` is an image of the desired resolution (e.g., 1344x1344.jpg or 768x768.jpg); `--config-file` path to Mask R-CNN R50-FPN 3x config, included with detectron2; `MODEL.WEIGHTS` are weights of Mask R-CNN R50-FPN 3x that can be downloaded [here](https://github.com/facebookresearch/detectron2/blob/main/MODEL_ZOO.md). Resulted `model.onnx` will be an input to conversion script.
 
 ### Create ONNX Graph
 This is supported Detectron 2 model:
 
 | **Model**                                     | **Resolution** |
 | ----------------------------------------------|----------------|
-| Mask R-CNN R50-FPN 3x                         | 1344x1344      |
+| Mask R-CNN R50-FPN 3x                         | 1344x1344 (default), 768x768, or other resolutions divisible by 32 |
 
 If Detectron 2 Mask R-CNN is ready to be converted (i.e. you ran `detectron2/tools/deploy/export_model.py`), run:
 
@@ -91,6 +93,7 @@ The script has a few optional arguments, including:
 * `--first_nms_threshold [...]` allows overriding the default 1st NMS score threshold parameter, as the runtime latency of the NMS plugin is sensitive to this value. It's a good practice to set this value as high as possible, while still fulfilling your application requirements, to reduce inference latency. In Mask R-CNN this will be a score threshold for Region Proposal Network.
 * `--second_nms_threshold [...]` allows overriding the default 2nd NMS score threshold parameter, further improves the runtime latency of the NMS plugin. It's a good practice to set this value as high as possible, while still fulfilling your application requirements, to reduce inference latency. It will be the second and last NMS.
 * `--batch_size` allows selection of various batch sizes, default is 1.
+* `--resolution` allows selection of input resolution (must be divisible by 32), default is 1344. Lower resolutions like 768 reduce memory usage and latency.
 
 
 Optionally, you may wish to visualize the resulting ONNX graph with a tool such as [Netron](https://netron.app/).

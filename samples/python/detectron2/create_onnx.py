@@ -47,13 +47,14 @@ log = logging.getLogger("ModelHelper")
 
 
 class DET2GraphSurgeon:
-    def __init__(self, saved_model_path, config_file, weights):
+    def __init__(self, saved_model_path, config_file, weights, resolution=1344):
         """
         Constructor of the Model Graph Surgeon object, to do the conversion of a Detectron 2 Mask R-CNN exported model
         to an ONNX-TensorRT parsable model.
         :param saved_model_path: The path pointing to the exported Detectron 2 Mask R-CNN ONNX model.
         :param config_file: The path pointing to the Detectron 2 yaml file which describes the model.
-        :param config_file: Weights to load for the Detectron 2 model.
+        :param weights: Weights to load for the Detectron 2 model.
+        :param resolution: Input resolution for the model (must be divisible by 32).
         """
 
         def det2_setup(config_file, weights):
@@ -76,6 +77,7 @@ class DET2GraphSurgeon:
 
         # Set up Detectron 2 model configuration.
         self.det2_cfg = det2_setup(config_file, weights)
+        self.resolution = resolution
 
         # Getting model characteristics.
         self.fpn_out_channels = self.det2_cfg.MODEL.FPN.OUT_CHANNELS
@@ -203,7 +205,7 @@ class DET2GraphSurgeon:
         inputs = [{"image": image, "height": raw_height, "width": raw_width}]
         images = [x["image"].to(model.device) for x in inputs]
         images = [(x - model.pixel_mean) / model.pixel_std for x in images]
-        imagelist_images = ImageList.from_tensors(images, 1344)
+        imagelist_images = ImageList.from_tensors(images, self.resolution)
 
         # Get feature maps from backbone.
         features = predictor.model.backbone(imagelist_images.tensor)
@@ -811,7 +813,7 @@ class DET2GraphSurgeon:
 
 
 def main(args):
-    det2_gs = DET2GraphSurgeon(args.exported_onnx, args.det2_config, args.det2_weights)
+    det2_gs = DET2GraphSurgeon(args.exported_onnx, args.det2_config, args.det2_weights, args.resolution)
     det2_gs.update_preprocessor(args.batch_size)
     anchors = det2_gs.get_anchors(args.sample_image)
     det2_gs.process_graph(anchors, args.first_nms_threshold, args.second_nms_threshold)
@@ -856,7 +858,17 @@ if __name__ == "__main__":
         help="Override the score threshold for the 2nd NMS operation",
         type=float,
     )
+    parser.add_argument(
+        "-r",
+        "--resolution",
+        help="Input resolution for the model (must be divisible by 32). Default: 1344",
+        type=int,
+        default=1344,
+    )
     args = parser.parse_args()
+    if args.resolution % 32 != 0:
+        print(f"Error: Resolution {args.resolution} must be divisible by 32")
+        sys.exit(1)
     if not all(
         [
             args.exported_onnx,
