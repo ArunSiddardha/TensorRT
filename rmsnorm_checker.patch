@@ -1,0 +1,13 @@
+diff --git a/onnxOpCheckers.cpp b/onnxOpCheckers.cpp
+index d1dc696..55dbae7 100644
+--- a/onnxOpCheckers.cpp
++++ b/onnxOpCheckers.cpp
+@@ -656,6 +656,8 @@ DEFINE_OP_CHECKER(Resize)
+ 
+ DEFINE_OP_EMPTY_CHECKER(Reshape)
+ 
++DEFINE_OP_EMPTY_CHECKER(RMSNormalization)
++
+ DEFINE_OP_CHECKER(ReverseSequence)
+ {
+     OnnxAttrs attrs{node, ctx};

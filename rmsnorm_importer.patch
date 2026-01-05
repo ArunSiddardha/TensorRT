@@ -1,0 +1,96 @@
+diff --git a/onnxOpImporters.cpp b/onnxOpImporters.cpp
+index d3e644b..c82aac0 100644
+--- a/onnxOpImporters.cpp
++++ b/onnxOpImporters.cpp
+@@ -5065,6 +5065,91 @@ DEFINE_BUILTIN_OP_IMPORTER(Resize)
+     RETURN_FIRST_OUTPUT(layer, node, nodeIdx);
+ }
+ 
++DEFINE_BUILTIN_OP_IMPORTER(RMSNormalization)
++{
++    // RMSNormalization was introduced in opset 23
++    // Inputs: X (input tensor), scale (scale tensor)
++    // Attributes: axis (int), epsilon (float), stash_type (int)
++    
++    auto* input = &convertToTensor(inputs.at(0), ctx);
++    auto* scale = &convertToTensor(inputs.at(1), ctx);
++    
++    OnnxAttrs attrs(node, ctx);
++    float epsilon = attrs.get("epsilon", 1e-5f);
++    int32_t axis = attrs.get("axis", -1);
++    nvinfer1::DataType computeType = nvinfer1::DataType::kFLOAT;
++    convertDtype(attrs.get<int32_t>("stash_type", 1), &computeType);
++    
++    int32_t const nbDims = input->getDimensions().nbDims;
++    convertAxis(axis, nbDims, node, nodeIdx);
++    
++    // RMS normalization formula:
++    // Y = X / sqrt(mean(X^2, axes) + epsilon) * scale
++    // where axes = [axis, ..., rank-1]
++    
++    // Step 1: Compute X^2
++    auto* squareLayer = N_CHECK(ctx->network()->addElementWise(*input, *input, nvinfer1::ElementWiseOperation::kPROD));
++    auto* xSquared = N_CHECK(squareLayer->getOutput(0));
++    
++    // Step 2: Compute mean(X^2) over the specified axes
++    uint32_t reduceAxes = 0;
++    for (int32_t i = axis; i < nbDims; i++)
++    {
++        reduceAxes |= 1 << i;
++    }
++    
++    auto* reduceMeanLayer = N_CHECK(ctx->network()->addReduce(*xSquared, nvinfer1::ReduceOperation::kAVG, reduceAxes, /*keepDims=*/true));
++    auto* meanSquared = N_CHECK(reduceMeanLayer->getOutput(0));
++    
++    // Step 3: Add epsilon
++    nvinfer1::IConstantLayer* epsilonLayer;
++    auto dt = input->getType();
++    if (dt == DataType::kHALF)
++    {
++        epsilonLayer = addConstantScalar(ctx, static_cast<half_float::half>(epsilon), ::ONNX_NAMESPACE::TensorProto::FLOAT16);
++    }
++    else if (dt == DataType::kBF16)
++    {
++        epsilonLayer = addConstantScalar(ctx, static_cast<BFloat16>(epsilon), ::ONNX_NAMESPACE::TensorProto::BFLOAT16);
++    }
++    else
++    {
++        epsilonLayer = addConstantScalar(ctx, epsilon, ::ONNX_NAMESPACE::TensorProto::FLOAT);
++    }
++    auto* epsilonTensor = N_CHECK(epsilonLayer->getOutput(0));
++    
++    auto* addEpsilonLayer = N_CHECK(ctx->network()->addElementWise(*meanSquared, *epsilonTensor, nvinfer1::ElementWiseOperation::kSUM));
++    auto* meanSquaredPlusEpsilon = N_CHECK(addEpsilonLayer->getOutput(0));
++    
++    // Step 4: Compute sqrt(mean(X^2) + epsilon)
++    auto* sqrtLayer = N_CHECK(ctx->network()->addUnary(*meanSquaredPlusEpsilon, nvinfer1::UnaryOperation::kSQRT));
++    auto* rms = N_CHECK(sqrtLayer->getOutput(0));
++    
++    // Step 5: Divide X by RMS
++    auto* divLayer = N_CHECK(ctx->network()->addElementWise(*input, *rms, nvinfer1::ElementWiseOperation::kDIV));
++    auto* normalized = N_CHECK(divLayer->getOutput(0));
++    
++    // Step 6: Multiply by scale (with broadcasting)
++    broadcastTensors(ctx, normalized, scale);
++    auto* scaleLayer = N_CHECK(ctx->network()->addElementWise(*normalized, *scale, nvinfer1::ElementWiseOperation::kPROD));
++    auto* output = N_CHECK(scaleLayer->getOutput(0));
++    
++    // Set compute precision if not strongly typed
++    auto const stronglyTyped = ctx->isStronglyTyped();
++    if (!stronglyTyped)
++    {
++        squareLayer->setPrecision(computeType);
++        reduceMeanLayer->setPrecision(computeType);
++        addEpsilonLayer->setPrecision(computeType);
++        sqrtLayer->setPrecision(computeType);
++        divLayer->setPrecision(computeType);
++        scaleLayer->setPrecision(computeType);
++    }
++    
++    ctx->registerLayer(scaleLayer, node);
++    return {{output}};
++}
++
+ 
+ DEFINE_BUILTIN_OP_IMPORTER(Reshape)
+ {
