@@ -48,6 +48,7 @@ set(TRT_PLUGIN_NAMES
     gridAnchorPlugin
     groupNormalizationPlugin
     instanceNormalizationPlugin
+    layerNormalizationPlugin
     leakyReluPlugin
     modulatedDeformConvPlugin
     multilevelCropAndResizePlugin
@@ -374,6 +375,7 @@ set(PLUGIN_LISTS
     gridAnchorPlugin
     groupNormalizationPlugin
     instanceNormalizationPlugin
+    layerNormalizationPlugin
     leakyReluPlugin
     modulatedDeformConvPlugin
     multilevelCropAndResizePlugin
