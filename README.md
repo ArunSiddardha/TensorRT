@@ -237,6 +237,7 @@ For Linux platforms, we recommend that you generate a docker container for build
 - [TensorRT ONNX Tools](https://docs.nvidia.com/deeplearning/tensorrt/index.html#tools)
 - [TensorRT Discussion Forums](https://devtalk.nvidia.com/default/board/304/tensorrt/)
 - [TensorRT Release Notes](https://docs.nvidia.com/deeplearning/tensorrt/release-notes/index.html)
+- [FAQ - Frequently Asked Questions](docs/FAQ.md)
 
 ## Known Issues
 
