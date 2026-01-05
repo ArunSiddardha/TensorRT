@@ -1,5 +1,19 @@
 # TensorRT OSS Release Changelog
 
+## 10.15 GA - 2026-01-05
+- New Tools
+  - **Multi-Modal Model Deployment Tool** (`tools/multimodal-deploy/`)
+    - One-click containerized workflow for deploying multi-modal models (Vision, NLP, Audio, Multi-Modal)
+    - Automated ONNX → TensorRT → Triton Server pipeline
+    - Support for FLUX, Qwen-VL, LLaVA, Whisper, and other popular models
+    - FP16/INT8 quantization support with automatic calibration
+    - Dynamic shape profile auto-detection and optimization
+    - Docker and Docker Compose integration for reproducible deployments
+    - Comprehensive validation and accuracy testing
+    - Production-ready Triton Server configuration generation
+    - CLI tool: `trt-multimodal-deploy` for easy deployment
+    - Addresses GitHub Issue #4640: One-Click Containerized Workflow for Multi-Modal Model Deployment
+
 ## 10.14 GA - 2025-11-7
 - Sample changes
   - Replace all pycuda usages with cuda-python APIs

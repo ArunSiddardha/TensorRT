@@ -1,0 +1,66 @@
+# Configuration for Whisper Audio Model Deployment
+# Model: openai/whisper-large-v3
+
+model:
+  name: "whisper-large-v3"
+  source: "openai/whisper-large-v3"
+  type: "audio"
+
+cache_dir: "./model_cache"
+optimize_onnx: true
+
+onnx:
+  opset_version: 17
+  dynamic_axes:
+    input_features:
+      0: batch
+      2: time
+
+tensorrt:
+  precision: "fp16"
+  max_batch_size: 16
+  workspace_size: 4  # GB
+  batch_sizes: [1, 8, 16]
+  
+  profiles:
+    - name: "short"
+      input_features:
+        min: [1, 80, 1500]
+        opt: [8, 80, 3000]
+        max: [16, 80, 3000]
+    
+    - name: "long"
+      input_features:
+        min: [1, 80, 3000]
+        opt: [4, 80, 6000]
+        max: [8, 80, 9000]
+
+triton:
+  inputs:
+    - name: "input_features"
+      data_type: "TYPE_FP32"
+      dims: [80, -1]
+  
+  outputs:
+    - name: "transcription"
+      data_type: "TYPE_INT64"
+      dims: [-1]
+  
+  instance_group:
+    - count: 2
+      kind: "KIND_GPU"
+      gpus: [0]
+  
+  dynamic_batching:
+    preferred_batch_size: [1, 8, 16]
+    max_queue_delay_microseconds: 50
+  
+  optimization:
+    cuda:
+      graphs: true
+      busy_wait_events: true
+    execution_accelerators:
+      - name: "tensorrt"
+        parameters:
+          precision_mode: "FP16"
+          max_workspace_size_bytes: "4294967296"

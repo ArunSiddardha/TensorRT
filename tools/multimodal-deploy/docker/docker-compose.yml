@@ -1,0 +1,129 @@
+#
+# SPDX-FileCopyrightText: Copyright (c) 1993-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+version: '3.8'
+
+services:
+  # TensorRT Multi-Modal Deployment Service
+  multimodal-deploy:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.multimodal
+      args:
+        CUDA_VERSION: "12.9.0"
+        TRITON_VERSION: "24.12"
+    image: trt-multimodal:latest
+    container_name: trt-multimodal-deploy
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - CUDA_VISIBLE_DEVICES=0
+      - TRT_LIBPATH=/usr/lib/x86_64-linux-gnu/
+    volumes:
+      - ./models:/models
+      - ./triton_models:/workspace/triton_models
+      - ./configs:/workspace/configs
+    working_dir: /workspace
+    command: bash
+    stdin_open: true
+    tty: true
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  # Triton Inference Server
+  triton-server:
+    image: nvcr.io/nvidia/tritonserver:24.12-py3
+    container_name: triton-inference-server
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+    ports:
+      - "8000:8000"  # HTTP
+      - "8001:8001"  # gRPC
+      - "8002:8002"  # Metrics
+    volumes:
+      - ./triton_models:/models
+    command: tritonserver --model-repository=/models --log-verbose=1
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/v2/health/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Model Deployment Worker (for batch processing)
+  deployment-worker:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.multimodal
+    image: trt-multimodal:latest
+    container_name: deployment-worker
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - CUDA_VISIBLE_DEVICES=0
+    volumes:
+      - ./models:/models
+      - ./triton_models:/workspace/triton_models
+      - ./configs:/workspace/configs
+      - ./deployment_queue:/workspace/deployment_queue
+    working_dir: /workspace
+    command: >
+      bash -c "
+      echo 'Deployment worker ready. Watching for deployment requests...';
+      while true; do
+        if [ -f /workspace/deployment_queue/deploy.yaml ]; then
+          echo 'Processing deployment request...';
+          trt-multimodal-deploy --config /workspace/deployment_queue/deploy.yaml;
+          mv /workspace/deployment_queue/deploy.yaml /workspace/deployment_queue/deploy.yaml.done;
+        fi;
+        sleep 10;
+      done
+      "
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+networks:
+  default:
+    name: trt-multimodal-network
+
+volumes:
+  models:
+    driver: local
+  triton_models:
+    driver: local
+  configs:
+    driver: local
+  deployment_queue:
+    driver: local

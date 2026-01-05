@@ -1,0 +1,109 @@
+# Configuration for FLUX.1 Diffusion Model Deployment
+# Model: black-forest-labs/FLUX.1-dev
+
+model:
+  name: "flux-1-dev"
+  source: "black-forest-labs/FLUX.1-dev"
+  revision: "357b94aee9d50ec88e5e6dd9550fd7f957cb1baa"
+  type: "diffusion"
+
+cache_dir: "./model_cache"
+optimize_onnx: true
+
+onnx:
+  opset_version: 17
+  dynamic_axes:
+    latent_model_input:
+      0: batch
+      2: height
+      3: width
+    timestep:
+      0: batch
+    encoder_hidden_states:
+      0: batch
+      1: sequence
+
+tensorrt:
+  precision: "fp16"
+  max_batch_size: 4
+  workspace_size: 8  # GB
+  batch_sizes: [1, 2, 4]
+  
+  profiles:
+    - name: "small"
+      latent_model_input:
+        min: [1, 4, 64, 64]
+        opt: [1, 4, 64, 64]
+        max: [1, 4, 64, 64]
+      timestep:
+        min: [1]
+        opt: [1]
+        max: [1]
+      encoder_hidden_states:
+        min: [1, 77, 768]
+        opt: [1, 77, 768]
+        max: [1, 77, 768]
+    
+    - name: "medium"
+      latent_model_input:
+        min: [1, 4, 96, 96]
+        opt: [2, 4, 128, 128]
+        max: [4, 4, 128, 128]
+      timestep:
+        min: [1]
+        opt: [2]
+        max: [4]
+      encoder_hidden_states:
+        min: [1, 77, 768]
+        opt: [2, 77, 768]
+        max: [4, 77, 768]
+    
+    - name: "large"
+      latent_model_input:
+        min: [1, 4, 128, 128]
+        opt: [2, 4, 192, 192]
+        max: [4, 4, 256, 256]
+      timestep:
+        min: [1]
+        opt: [2]
+        max: [4]
+      encoder_hidden_states:
+        min: [1, 77, 768]
+        opt: [2, 77, 768]
+        max: [4, 77, 768]
+
+triton:
+  inputs:
+    - name: "latent_model_input"
+      data_type: "TYPE_FP32"
+      dims: [4, -1, -1]
+    - name: "timestep"
+      data_type: "TYPE_INT64"
+      dims: [1]
+    - name: "encoder_hidden_states"
+      data_type: "TYPE_FP32"
+      dims: [77, 768]
+  
+  outputs:
+    - name: "sample"
+      data_type: "TYPE_FP32"
+      dims: [4, -1, -1]
+  
+  instance_group:
+    - count: 1
+      kind: "KIND_GPU"
+      gpus: [0]
+  
+  dynamic_batching:
+    preferred_batch_size: [1, 2, 4]
+    max_queue_delay_microseconds: 100
+  
+  optimization:
+    cuda:
+      graphs: true
+      busy_wait_events: true
+    execution_accelerators:
+      - name: "tensorrt"
+        parameters:
+          precision_mode: "FP16"
+          max_workspace_size_bytes: "8589934592"

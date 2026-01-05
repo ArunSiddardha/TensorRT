@@ -1,0 +1,102 @@
+#
+# SPDX-FileCopyrightText: Copyright (c) 1993-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+
+# Multi-stage build for TensorRT + Triton Server multi-modal deployment
+
+ARG CUDA_VERSION=12.9.0
+ARG TRITON_VERSION=24.12
+
+# Stage 1: TensorRT Base
+FROM nvidia/cuda:${CUDA_VERSION}-devel-ubuntu24.04 AS tensorrt-base
+
+ENV DEBIAN_FRONTEND=noninteractive
+ENV TRT_VERSION=10.14.1.48
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    wget \
+    git \
+    build-essential \
+    pkg-config \
+    libssl-dev \
+    python3 \
+    python3-pip \
+    python3-dev \
+    python3-venv \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create python virtualenv
+RUN python3 -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+# Install TensorRT
+RUN wget https://developer.nvidia.com/downloads/compute/machine-learning/tensorrt/10.14.1/tars/TensorRT-10.14.1.48.Linux.x86_64-gnu.cuda-12.9.tar.gz \
+    && tar -xf TensorRT-10.14.1.48.Linux.x86_64-gnu.cuda-12.9.tar.gz \
+    && cp -a TensorRT-10.14.1.48/lib/*.so* /usr/lib/x86_64-linux-gnu/ \
+    && pip install TensorRT-10.14.1.48/python/tensorrt-10.14.1.48-cp312-none-linux_x86_64.whl \
+    && rm -rf TensorRT-10.14.1.48*
+
+# Stage 2: Triton Server Integration
+FROM nvcr.io/nvidia/tritonserver:${TRITON_VERSION}-py3 AS triton-integration
+
+# Copy TensorRT from previous stage
+COPY --from=tensorrt-base /usr/lib/x86_64-linux-gnu/libnvinfer* /usr/lib/x86_64-linux-gnu/
+COPY --from=tensorrt-base /usr/lib/x86_64-linux-gnu/libnvonnxparser* /usr/lib/x86_64-linux-gnu/
+
+# Install Python dependencies
+RUN pip3 install --no-cache-dir \
+    torch>=2.0.0 \
+    transformers>=4.35.0 \
+    diffusers>=0.25.0 \
+    accelerate>=0.25.0 \
+    safetensors>=0.4.0 \
+    huggingface-hub>=0.20.0 \
+    onnx>=1.15.0 \
+    onnxruntime-gpu>=1.17.0 \
+    pyyaml>=6.0 \
+    click>=8.0.0 \
+    colorama>=0.4.6 \
+    tqdm>=4.65.0 \
+    pillow>=10.0.0 \
+    numpy>=1.24.0
+
+# Stage 3: Multi-Modal Deployment Tool
+FROM triton-integration AS multimodal-deploy
+
+LABEL maintainer="NVIDIA CORPORATION"
+LABEL description="TensorRT Multi-Modal Model Deployment with Triton Server"
+
+# Set working directory
+WORKDIR /workspace
+
+# Copy deployment tool
+COPY . /workspace/multimodal-deploy/
+RUN cd /workspace/multimodal-deploy && pip3 install -e .
+
+# Create directories
+RUN mkdir -p /models /workspace/triton_models
+
+# Set environment variables
+ENV TRT_LIBPATH=/usr/lib/x86_64-linux-gnu/
+ENV LD_LIBRARY_PATH="${LD_LIBRARY_PATH}:${TRT_LIBPATH}"
+ENV PATH="/opt/venv/bin:${PATH}"
+
+# Expose Triton Server ports
+EXPOSE 8000 8001 8002
+
+# Default command
+CMD ["bash"]
