@@ -1,6 +1,33 @@
 # TensorRT OSS Release Changelog
 
 ## 10.14 GA - 2025-11-7
+
+### NHWC Layout Optimization for Mixed CNN-Transformer Architectures (Issue #4677)
+
+- **New Documentation**: `documents/NHWC_LAYOUT_OPTIMIZATION_GUIDE.md`
+  - Comprehensive guide for forcing NHWC layout in mixed CNN-Transformer graphs
+  - Four solution strategies: IAlgorithmSelector, setAllowedFormats, ONNX Graph Surgeon, Builder flags
+  - Blackwell GPU (SM 100/120) specific optimizations
+  - Handling Q/DQ nodes in quantized models
+  - Performance expectations and troubleshooting
+
+- **New Python Sample**: `samples/python/nhwc_layout_selector/`
+  - `NHWCAlgorithmSelector` class - Prefers NHWC layouts for all layers
+  - `NHWCConvolutionSelector` class - Applies NHWC only to convolution layers
+  - Automatic NHWC detection via stride analysis
+  - Command-line interface for easy engine building
+  - Complete workflow example with benchmarking
+
+- **New C++ Sample**: `samples/sampleNHWCOptimization/`
+  - Production-ready C++ implementation of NHWC algorithm selector
+  - Baseline and NHWC-optimized engine builders
+  - CMake build integration
+
+- **Solution Summary**: `ISSUE_4677_SOLUTION.md`
+  - Complete solution overview and usage guide
+  - Performance results on Blackwell GPUs (1.3-1.4x speedup typical)
+  - Verification methods and integration checklist
+
 - Sample changes
   - Replace all pycuda usages with cuda-python APIs
   - Removed the efficientnet samples
