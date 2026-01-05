@@ -690,6 +690,10 @@ void setMemoryPoolLimits(IBuilderConfig& config, BuildOptions const& build)
     {
         config.setMemoryPoolLimit(MemoryPoolType::kTACTIC_SHARED_MEMORY, roundToBytes(build.tacticSharedMem, false));
     }
+    if (build.tacticDRAM >= 0)
+    {
+        config.setMemoryPoolLimit(MemoryPoolType::kTACTIC_DRAM, roundToBytes(build.tacticDRAM));
+    }
 }
 
 void setPreviewFeatures(IBuilderConfig& config, BuildOptions const& build)

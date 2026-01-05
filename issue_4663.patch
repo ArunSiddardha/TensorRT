@@ -1,0 +1,55 @@
+diff --git a/samples/common/sampleOptions.h b/samples/common/sampleOptions.h
+index 1234567..abcdefg 100644
+--- a/samples/common/sampleOptions.h
++++ b/samples/common/sampleOptions.h
+@@ -223,6 +223,8 @@ public:
+     double dlaGlobalDRAM{-1.0};
+     // Unit in KB.
+     double tacticSharedMem{-1.0};
++    // Unit in MB.
++    double tacticDRAM{-1.0};
+     int32_t avgTiming{defaultAvgTiming};
+     size_t calibProfile{defaultOptProfileIndex};
+     bool tf32{true};
+
+diff --git a/samples/common/sampleOptions.cpp b/samples/common/sampleOptions.cpp
+index 2345678..bcdefgh 100644
+--- a/samples/common/sampleOptions.cpp
++++ b/samples/common/sampleOptions.cpp
+@@ -1213,6 +1213,11 @@ void BuildOptions::parse(Arguments& arguments)
+             // use unit in KB.
+             tacticSharedMem = memPoolSize / 1.0_KiB;
+         }
++        else if (memPoolName == "tacticDRAM")
++        {
++            // use unit in MB.
++            tacticDRAM = memPoolSize / 1.0_MiB;
++        }
+         else if (!memPoolName.empty())
+         {
+             throw std::invalid_argument(std::string("Unknown memory pool: ") + memPoolName);
+@@ -2605,7 +2610,7 @@ void BuildOptions::help(std::ostream& out)
+           "                                     In particular, for dlaSRAM the bytes will be rounded down to the nearest power of 2."               "\n"
+         R"(                                     Pool constraint: poolspec ::= poolfmt[","poolspec])"                                                "\n"
+           "                                                      poolfmt ::= pool:size\n"
+-        R"(                                                      pool ::= "workspace"|"dlaSRAM"|"dlaLocalDRAM"|"dlaGlobalDRAM"|"tacticSharedMem")"  "\n"
++        R"(                                                      pool ::= "workspace"|"dlaSRAM"|"dlaLocalDRAM"|"dlaGlobalDRAM"|"tacticSharedMem"|"tacticDRAM")"  "\n"
+           "  --profilingVerbosity=mode          Specify profiling verbosity. mode ::= layer_names_only|detailed|none (default = layer_names_only)." "\n"
+           "                                     Please only assign once."                                                                           "\n"
+           "  --avgTiming=M                      Set the number of times averaged in each iteration for kernel selection (default = "
+
+diff --git a/samples/common/sampleEngines.cpp b/samples/common/sampleEngines.cpp
+index 3456789..cdefghi 100644
+--- a/samples/common/sampleEngines.cpp
++++ b/samples/common/sampleEngines.cpp
+@@ -691,6 +691,10 @@ void setMemoryPoolLimits(IBuilderConfig& config, BuildOptions const& build)
+     {
+         config.setMemoryPoolLimit(MemoryPoolType::kTACTIC_SHARED_MEMORY, roundToBytes(build.tacticSharedMem, false));
+     }
++    if (build.tacticDRAM >= 0)
++    {
++        config.setMemoryPoolLimit(MemoryPoolType::kTACTIC_DRAM, roundToBytes(build.tacticDRAM));
++    }
+ }
+ 
+ void setPreviewFeatures(IBuilderConfig& config, BuildOptions const& build)

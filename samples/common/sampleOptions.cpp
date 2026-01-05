@@ -1213,6 +1213,11 @@ void BuildOptions::parse(Arguments& arguments)
             // use unit in KB.
             tacticSharedMem = memPoolSize / 1.0_KiB;
         }
+        else if (memPoolName == "tacticDRAM")
+        {
+            // use unit in MB.
+            tacticDRAM = memPoolSize / 1.0_MiB;
+        }
         else if (!memPoolName.empty())
         {
             throw std::invalid_argument(std::string("Unknown memory pool: ") + memPoolName);
@@ -2600,7 +2605,7 @@ void BuildOptions::help(std::ostream& os)
           "                                     In particular, for dlaSRAM the bytes will be rounded down to the nearest power of 2."               "\n"
         R"(                                     Pool constraint: poolspec ::= poolfmt[","poolspec])"                                                "\n"
           "                                                      poolfmt ::= pool:size\n"
-        R"(                                                      pool ::= "workspace"|"dlaSRAM"|"dlaLocalDRAM"|"dlaGlobalDRAM"|"tacticSharedMem")"  "\n"
+        R"(                                                      pool ::= "workspace"|"dlaSRAM"|"dlaLocalDRAM"|"dlaGlobalDRAM"|"tacticSharedMem"|"tacticDRAM")"  "\n"
           "  --profilingVerbosity=mode          Specify profiling verbosity. mode ::= layer_names_only|detailed|none (default = layer_names_only)." "\n"
           "                                     Please only assign once."                                                                           "\n"
           "  --avgTiming=M                      Set the number of times averaged in each iteration for kernel selection (default = "

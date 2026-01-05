@@ -222,6 +222,8 @@ public:
     double dlaGlobalDRAM{-1.0};
     // Unit in KB.
     double tacticSharedMem{-1.0};
+    // Unit in MB.
+    double tacticDRAM{-1.0};
     int32_t avgTiming{defaultAvgTiming};
     size_t calibProfile{defaultOptProfileIndex};
     bool tf32{true};
