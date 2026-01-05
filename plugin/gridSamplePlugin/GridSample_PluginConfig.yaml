@@ -1,0 +1,77 @@
+#
+# SPDX-FileCopyrightText: Copyright (c) 2022-2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+#
+---
+name: GridSample_TRT
+interface: "IPluginV3"
+versions:
+  "1":
+    inputs:
+      - input
+      - grid
+    outputs:
+      - output
+    input_dims:
+      input: 4
+      grid: 4
+    input_dim_constraints:
+      - "input_0 == grid_0"
+      - "grid_3 == 2"
+    output_dims:
+      output: "input_0, input_1, grid_1, grid_2"
+    attributes:
+      - interpolation_mode
+      - padding_mode
+      - align_corners
+    attribute_types:
+      interpolation_mode: int32
+      padding_mode: int32
+      align_corners: int32
+    attribute_length:
+      interpolation_mode: 1
+      padding_mode: 1
+      align_corners: 1
+    attribute_options:
+      interpolation_mode:
+       - 0  # nearest
+       - 1  # bilinear
+       - 2  # bicubic
+      padding_mode:
+       - 0  # zeros
+       - 1  # border
+       - 2  # reflection
+      align_corners:
+       - 0  # false
+       - 1  # true
+    attributes_required: []
+    abs_tol: 1e-4
+    rel_tol: 1e-4
+    configs:
+      bilinear_zeros:
+        input_types:
+          input: float32
+          grid: float32
+        attribute_options: []
+        output_types:
+          output: float32
+      bilinear_zeros_fp16:
+        input_types:
+          input: float16
+          grid: float16
+        attribute_options: []
+        output_types:
+          output: float16
+...
