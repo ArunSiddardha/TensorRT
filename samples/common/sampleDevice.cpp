@@ -47,6 +47,60 @@ void setCudaDevice(int32_t device, std::ostream& os)
 {
     os << "=== Device Information ===" << std::endl;
 
+    // Check CUDA driver and runtime version compatibility before making any CUDA calls
+    int32_t driverVersion{0};
+    int32_t runtimeVersion{0};
+    
+    cudaError_t driverStatus = cudaDriverGetVersion(&driverVersion);
+    cudaError_t runtimeStatus = cudaRuntimeGetVersion(&runtimeVersion);
+    
+    // If we can't get version info, there's a fundamental CUDA initialization problem
+    if (driverStatus != cudaSuccess || runtimeStatus != cudaSuccess)
+    {
+        os << "Error: Failed to query CUDA version information." << std::endl;
+        if (driverStatus != cudaSuccess)
+        {
+            os << "  CUDA Driver query failed: " << cudaGetErrorString(driverStatus) << std::endl;
+        }
+        if (runtimeStatus != cudaSuccess)
+        {
+            os << "  CUDA Runtime query failed: " << cudaGetErrorString(runtimeStatus) << std::endl;
+        }
+        os << std::endl;
+        os << "This usually indicates one of the following issues:" << std::endl;
+        os << "  1. CUDA driver is not properly installed" << std::endl;
+        os << "  2. CUDA driver version is incompatible with the CUDA runtime version" << std::endl;
+        os << "  3. GPU is not accessible or not present" << std::endl;
+        os << std::endl;
+        os << "Please check your CUDA installation:" << std::endl;
+        os << "  - Run 'nvidia-smi' to verify driver installation and version" << std::endl;
+        os << "  - Ensure CUDA driver version is compatible with CUDA runtime version" << std::endl;
+        os << "  - See: http://docs.nvidia.com/cuda/cuda-installation-guide-linux/index.html" << std::endl;
+        exit(EXIT_FAILURE);
+    }
+    
+    // Display version information
+    os << "CUDA Driver Version: " << (driverVersion / 1000) << "." << ((driverVersion % 1000) / 10) << std::endl;
+    os << "CUDA Runtime Version: " << (runtimeVersion / 1000) << "." << ((runtimeVersion % 1000) / 10) << std::endl;
+    
+    // Check if driver version is sufficient for runtime version
+    // CUDA has forward compatibility: newer driver should support older runtime
+    if (driverVersion < runtimeVersion)
+    {
+        os << std::endl;
+        os << "Error: CUDA driver version is insufficient for CUDA runtime version!" << std::endl;
+        os << "  Driver version:  " << (driverVersion / 1000) << "." << ((driverVersion % 1000) / 10) << std::endl;
+        os << "  Runtime version: " << (runtimeVersion / 1000) << "." << ((runtimeVersion % 1000) / 10) << std::endl;
+        os << std::endl;
+        os << "Solution: Please upgrade your NVIDIA driver to a version that supports CUDA " 
+           << (runtimeVersion / 1000) << "." << ((runtimeVersion % 1000) / 10) << " or higher." << std::endl;
+        os << "  - Download from: https://www.nvidia.com/Download/index.aspx" << std::endl;
+        os << "  - Or rebuild TensorRT with a CUDA runtime version matching your driver" << std::endl;
+        exit(EXIT_FAILURE);
+    }
+    
+    os << std::endl;
+
     // Get the number of visible GPUs.
     int32_t nbDevices{-1};
     CHECK(cudaGetDeviceCount(&nbDevices));
