@@ -25,6 +25,9 @@
 #include <set>
 #include <string>
 #include <vector>
+#include <sys/stat.h>
+#include <cerrno>
+#include <cstring>
 
 #include "NvInfer.h"
 #include "NvOnnxParser.h"
@@ -1578,6 +1581,63 @@ ICudaEngine* loadEngine(std::string const& engine, int32_t DLACore, std::ostream
     BuildEnvironment env(/* isSafe */ false, /* versionCompatible */ false, DLACore, "", getTempfileControlDefaults());
     SystemOptions sys;
     return loadEngineToBuildEnv(engine, env, err, sys, false) ? env.engine.release() : nullptr;
+}
+
+bool validateSaveEnginePath(std::string const& fileName, std::ostream& err)
+{
+    if (fileName.empty())
+    {
+        err << "Engine file path is empty" << std::endl;
+        return false;
+    }
+
+    // Extract the directory path from the file path
+    std::string dirPath;
+    size_t lastSlash = fileName.find_last_of("/\\");
+    
+    if (lastSlash != std::string::npos)
+    {
+        dirPath = fileName.substr(0, lastSlash);
+    }
+    else
+    {
+        // No directory separator found, use current directory
+        dirPath = ".";
+    }
+
+    // Check if the directory exists
+    struct stat statBuf;
+    if (stat(dirPath.c_str(), &statBuf) != 0)
+    {
+        err << "Cannot save engine: Directory does not exist: " << dirPath << std::endl;
+        return false;
+    }
+
+    // Check if it's actually a directory
+    if (!S_ISDIR(statBuf.st_mode))
+    {
+        err << "Cannot save engine: Path is not a directory: " << dirPath << std::endl;
+        return false;
+    }
+
+    // Try to create a test file to check write permissions
+    std::ofstream testFile(fileName, std::ios::binary | std::ios::app);
+    if (!testFile)
+    {
+        err << "Cannot save engine: Path is not writable or invalid: " << fileName << std::endl;
+        err << "Please check directory permissions and ensure the path is valid" << std::endl;
+        return false;
+    }
+    testFile.close();
+
+    // Remove the test file if it was created and is empty
+    struct stat fileStat;
+    if (stat(fileName.c_str(), &fileStat) == 0 && fileStat.st_size == 0)
+    {
+        std::remove(fileName.c_str());
+    }
+
+    return true;
 }
 
 bool saveEngine(ICudaEngine const& engine, std::string const& fileName, std::ostream& err)

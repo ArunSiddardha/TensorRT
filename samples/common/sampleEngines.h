@@ -300,6 +300,13 @@ nvinfer1::ICudaEngine* loadEngine(std::string const& engine, int32_t DLACore, st
 bool saveEngine(nvinfer1::ICudaEngine const& engine, std::string const& fileName, std::ostream& err);
 
 //!
+//! \brief Validate if a file path is writable before attempting to save an engine
+//!
+//! \return boolean Return true if the path is valid and writable
+//!
+bool validateSaveEnginePath(std::string const& fileName, std::ostream& err);
+
+//!
 //! \brief Create an engine from model or serialized file, and optionally save engine
 //!
 //! \return Pointer to the engine created or nullptr if the creation failed
