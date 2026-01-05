@@ -589,6 +589,22 @@ int32_t getCudaDriverVersion();
 //! Get the CUDA version of the current CUDA runtime.
 int32_t getCudaRuntimeVersion();
 
+//! Get the compute capability of the current CUDA device.
+//! Returns the compute capability as major * 10 + minor (e.g., 8.9 -> 89, 11.0 -> 110)
+int32_t getComputeCapability(int32_t device);
+
+//! Check if FP8 is supported on the current device.
+//! FP8 requires compute capability >= 8.9 (Ada Lovelace and Hopper architectures)
+bool isFP8Supported(int32_t device);
+
+//! Check if FP4 is supported on the current device.
+//! FP4 requires compute capability >= 8.9 (Ada Lovelace and Hopper architectures)
+bool isFP4Supported(int32_t device);
+
+//! Check if BF16 is supported on the current device.
+//! BF16 requires compute capability >= 8.0 (Ampere architecture and later)
+bool isBF16Supported(int32_t device);
+
 
 } // namespace sample
 

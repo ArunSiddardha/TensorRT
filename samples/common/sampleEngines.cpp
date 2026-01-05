@@ -998,6 +998,12 @@ bool setupNetworkAndConfig(BuildOptions const& build, SystemOptions const& sys, 
 
     config.setProfilingVerbosity(build.profilingVerbosity);
     config.setAvgTimingIterations(build.avgTiming);
+    
+    // Get current device for hardware capability checks
+    int32_t currentDevice{-1};
+    CHECK(cudaGetDevice(&currentDevice));
+    int32_t computeCapability = getComputeCapability(currentDevice);
+    
     if (build.fp16)
     {
         config.setFlag(BuilderFlag::kFP16);
@@ -1008,6 +1014,14 @@ bool setupNetworkAndConfig(BuildOptions const& build, SystemOptions const& sys, 
     }
     if (build.bf16)
     {
+        if (!isBF16Supported(currentDevice))
+        {
+            sample::gLogWarning << "BF16 precision was requested but is not supported on this device (compute capability "
+                                << computeCapability / 10 << "." << computeCapability % 10 << "). "
+                                << "BF16 requires compute capability >= 8.0 (Ampere architecture or later). "
+                                << "TensorRT will likely fall back to FP32, resulting in larger engine size and no performance benefit."
+                                << std::endl;
+        }
         config.setFlag(BuilderFlag::kBF16);
     }
 
@@ -1015,12 +1029,59 @@ bool setupNetworkAndConfig(BuildOptions const& build, SystemOptions const& sys, 
 
     if (build.fp8)
     {
+        if (!isFP8Supported(currentDevice))
+        {
+            if (computeCapability == 110)
+            {
+                sample::gLogWarning << "FP8 precision was requested but is not supported on this device (compute capability "
+                                    << computeCapability / 10 << "." << computeCapability % 10 << " - Jetson Thor). "
+                                    << "Despite hardware specifications advertising FP8 support, TensorRT does not support FP8 on Jetson Thor (SM 11.0). "
+                                    << "TensorRT will silently fall back to FP32, resulting in larger engine size and no performance benefit. "
+                                    << "This is a known limitation. Please use FP16 or FP32 instead."
+                                    << std::endl;
+            }
+            else
+            {
+                sample::gLogWarning << "FP8 precision was requested but is not supported on this device (compute capability "
+                                    << computeCapability / 10 << "." << computeCapability % 10 << "). "
+                                    << "FP8 requires compute capability 8.9 (Ada Lovelace), 9.0 (Hopper), or 10.0 (Blackwell). "
+                                    << "TensorRT will silently fall back to FP32, resulting in larger engine size and no performance benefit. "
+                                    << "Please verify your hardware specifications and TensorRT version compatibility."
+                                    << std::endl;
+            }
+        }
         config.setFlag(BuilderFlag::kFP8);
     }
 
     if (build.int4)
     {
         config.setFlag(BuilderFlag::kINT4);
+    }
+    
+    if (build.fp4)
+    {
+        if (!isFP4Supported(currentDevice))
+        {
+            if (computeCapability == 110)
+            {
+                sample::gLogWarning << "FP4 precision was requested but is not supported on this device (compute capability "
+                                    << computeCapability / 10 << "." << computeCapability % 10 << " - Jetson Thor). "
+                                    << "Despite hardware specifications advertising FP4 support, TensorRT does not support FP4 on Jetson Thor (SM 11.0). "
+                                    << "TensorRT will silently fall back to FP32, resulting in larger engine size and no performance benefit. "
+                                    << "This is a known limitation. Please use FP16 or FP32 instead."
+                                    << std::endl;
+            }
+            else
+            {
+                sample::gLogWarning << "FP4 precision was requested but is not supported on this device (compute capability "
+                                    << computeCapability / 10 << "." << computeCapability % 10 << "). "
+                                    << "FP4 requires compute capability 8.9 (Ada Lovelace), 9.0 (Hopper), or 10.0 (Blackwell). "
+                                    << "TensorRT will silently fall back to FP32, resulting in larger engine size and no performance benefit. "
+                                    << "Please verify your hardware specifications and TensorRT version compatibility."
+                                    << std::endl;
+            }
+        }
+        config.setFlag(BuilderFlag::kFP4);
     }
 
     if (build.int8 && !build.fp16)

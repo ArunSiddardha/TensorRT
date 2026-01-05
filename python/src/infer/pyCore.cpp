@@ -286,6 +286,81 @@ static auto const get_remote_auto_tuning_config
 
 static auto const set_remote_auto_tuning_config
     = [](IBuilderConfig& self, std::string const& config) { self.setRemoteAutoTuningConfig(config.c_str()); };
+
+// Wrapper for set_flag with hardware capability validation
+static auto const builder_config_set_flag_with_validation = [](IBuilderConfig& self, BuilderFlag flag) {
+    // Get current device for hardware capability checks
+    int32_t currentDevice{-1};
+    cudaGetDevice(&currentDevice);
+    
+    cudaDeviceProp properties;
+    cudaGetDeviceProperties(&properties, currentDevice);
+    int32_t computeCapability = properties.major * 10 + properties.minor;
+    
+    // Validate precision flags against hardware capabilities
+    if (flag == BuilderFlag::kFP8)
+    {
+        // FP8 is supported on SM 8.9 (Ada), 9.0 (Hopper), and 10.0 (Blackwell)
+        // Jetson Thor (SM 11.0) advertises FP8 but TensorRT does not support it
+        bool isSupported = (computeCapability >= 89 && computeCapability <= 100);
+        if (!isSupported)
+        {
+            if (computeCapability == 110)
+            {
+                py::print("WARNING: FP8 precision was requested but is not supported on this device (compute capability",
+                          properties.major, ".", properties.minor, "- Jetson Thor).",
+                          "Despite hardware specifications advertising FP8 support, TensorRT does not support FP8 on Jetson Thor (SM 11.0).",
+                          "TensorRT will silently fall back to FP32, resulting in larger engine size and no performance benefit.",
+                          "This is a known limitation. Please use FP16 or FP32 instead.");
+            }
+            else
+            {
+                py::print("WARNING: FP8 precision was requested but is not supported on this device (compute capability",
+                          properties.major, ".", properties.minor, ").",
+                          "FP8 requires compute capability 8.9 (Ada Lovelace), 9.0 (Hopper), or 10.0 (Blackwell).",
+                          "TensorRT will silently fall back to FP32, resulting in larger engine size and no performance benefit.",
+                          "Please verify your hardware specifications and TensorRT version compatibility.");
+            }
+        }
+    }
+    else if (flag == BuilderFlag::kFP4)
+    {
+        // FP4 follows same support as FP8
+        bool isSupported = (computeCapability >= 89 && computeCapability <= 100);
+        if (!isSupported)
+        {
+            if (computeCapability == 110)
+            {
+                py::print("WARNING: FP4 precision was requested but is not supported on this device (compute capability",
+                          properties.major, ".", properties.minor, "- Jetson Thor).",
+                          "Despite hardware specifications advertising FP4 support, TensorRT does not support FP4 on Jetson Thor (SM 11.0).",
+                          "TensorRT will silently fall back to FP32, resulting in larger engine size and no performance benefit.",
+                          "This is a known limitation. Please use FP16 or FP32 instead.");
+            }
+            else
+            {
+                py::print("WARNING: FP4 precision was requested but is not supported on this device (compute capability",
+                          properties.major, ".", properties.minor, ").",
+                          "FP4 requires compute capability 8.9 (Ada Lovelace), 9.0 (Hopper), or 10.0 (Blackwell).",
+                          "TensorRT will silently fall back to FP32, resulting in larger engine size and no performance benefit.",
+                          "Please verify your hardware specifications and TensorRT version compatibility.");
+            }
+        }
+    }
+    else if (flag == BuilderFlag::kBF16)
+    {
+        if (computeCapability < 80)
+        {
+            py::print("WARNING: BF16 precision was requested but is not supported on this device (compute capability",
+                      properties.major, ".", properties.minor, ").",
+                      "BF16 requires compute capability >= 8.0 (Ampere architecture or later).",
+                      "TensorRT will likely fall back to FP32, resulting in larger engine size and no performance benefit.");
+        }
+    }
+    
+    // Set the flag regardless (to maintain backward compatibility)
+    self.setFlag(flag);
+};
 #endif // EXPORT_ALL_BINDINGS
 
 // For IRefitter
@@ -1803,7 +1878,7 @@ void bindCore(py::module& m)
             "default_device_type", &IBuilderConfig::getDefaultDeviceType, &IBuilderConfig::setDefaultDeviceType)
         .def_property("DLA_core", &IBuilderConfig::getDLACore, &IBuilderConfig::setDLACore)
         .def("clear_flag", &IBuilderConfig::clearFlag, "flag"_a, IBuilderConfigDoc::clear_flag)
-        .def("set_flag", &IBuilderConfig::setFlag, "flag"_a, IBuilderConfigDoc::set_flag)
+        .def("set_flag", lambdas::builder_config_set_flag_with_validation, "flag"_a, IBuilderConfigDoc::set_flag)
         .def("get_flag", &IBuilderConfig::getFlag, "flag"_a, IBuilderConfigDoc::get_flag)
         .def("reset", &IBuilderConfig::reset, IBuilderConfigDoc::reset)
         .def_property("profile_stream", lambdas::netconfig_get_profile_stream, lambdas::netconfig_set_profile_stream)

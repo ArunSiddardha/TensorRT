@@ -123,4 +123,46 @@ int32_t getCudaRuntimeVersion()
     return version;
 }
 
+int32_t getComputeCapability(int32_t device)
+{
+    cudaDeviceProp properties;
+    CHECK(cudaGetDeviceProperties(&properties, device));
+    return properties.major * 10 + properties.minor;
+}
+
+bool isFP8Supported(int32_t device)
+{
+    // FP8 is supported on Ada Lovelace (SM 8.9) and Hopper (SM 9.0) architectures
+    // Note: Jetson Thor (SM 11.0) advertises FP8 support in hardware specs but TensorRT does not support it
+    // This is a known limitation as of TensorRT 10.13.3.9
+    int32_t computeCapability = getComputeCapability(device);
+    
+    // Based on NVIDIA documentation and TensorRT support:
+    // - Ada Lovelace: SM 8.9 (supported)
+    // - Hopper: SM 9.0 (supported)
+    // - Blackwell: SM 10.0 (supported)
+    // - Jetson Thor: SM 11.0 (NOT supported in TensorRT despite hardware capability)
+    // 
+    // FP8 is officially supported on SM 8.9, 9.0, and 10.0
+    // Explicitly exclude SM 11.0 (Jetson Thor) due to TensorRT limitations
+    return (computeCapability >= 89 && computeCapability <= 100);
+}
+
+bool isFP4Supported(int32_t device)
+{
+    // FP4 support follows similar requirements as FP8
+    // Supported on Ada Lovelace (SM 8.9), Hopper (SM 9.0), and Blackwell (SM 10.0)
+    // Note: Jetson Thor (SM 11.0) advertises FP4 support in hardware specs but TensorRT does not support it
+    int32_t computeCapability = getComputeCapability(device);
+    // Explicitly exclude SM 11.0 (Jetson Thor) due to TensorRT limitations
+    return (computeCapability >= 89 && computeCapability <= 100);
+}
+
+bool isBF16Supported(int32_t device)
+{
+    // BF16 is supported on Ampere (SM 8.0) and later architectures
+    int32_t computeCapability = getComputeCapability(device);
+    return computeCapability >= 80;
+}
+
 } // namespace sample
