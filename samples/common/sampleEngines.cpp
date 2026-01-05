@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdio>
 #include <fstream>
 #include <iostream>
 #include <iterator>
@@ -1580,6 +1581,44 @@ ICudaEngine* loadEngine(std::string const& engine, int32_t DLACore, std::ostream
     return loadEngineToBuildEnv(engine, env, err, sys, false) ? env.engine.release() : nullptr;
 }
 
+bool validateSaveEnginePath(std::string const& fileName, std::ostream& err)
+{
+    // Check if file already exists
+    std::ifstream existingFile(fileName, std::ios::binary);
+    bool fileExists = existingFile.good();
+    existingFile.close();
+    
+    if (fileExists)
+    {
+        // File exists, check if we can open it for writing (append mode to not truncate)
+        std::ofstream testFile(fileName, std::ios::binary | std::ios::app);
+        if (!testFile)
+        {
+            err << "Cannot open existing engine file for writing: " << fileName << std::endl;
+            err << "Please verify that you have write permissions." << std::endl;
+            return false;
+        }
+        testFile.close();
+    }
+    else
+    {
+        // File doesn't exist, try to create it to validate the path
+        std::ofstream testFile(fileName, std::ios::binary);
+        if (!testFile)
+        {
+            err << "Cannot create engine file: " << fileName << std::endl;
+            err << "Please verify that the path is valid and you have write permissions." << std::endl;
+            return false;
+        }
+        testFile.close();
+        
+        // Remove the test file we just created
+        std::remove(fileName.c_str());
+    }
+    
+    return true;
+}
+
 bool saveEngine(ICudaEngine const& engine, std::string const& fileName, std::ostream& err)
 {
     std::ofstream engineFile(fileName, std::ios::binary);
@@ -1603,6 +1642,12 @@ bool saveEngine(ICudaEngine const& engine, std::string const& fileName, std::ost
 bool getEngineBuildEnv(
     ModelOptions const& model, BuildOptions const& build, SystemOptions& sys, BuildEnvironment& env, std::ostream& err)
 {
+    // Validate saveEngine path early to avoid wasting time building the engine
+    if (build.save && !validateSaveEnginePath(build.engine, err))
+    {
+        return false;
+    }
+
     bool createEngineSuccess{false};
 
     if (build.load)
