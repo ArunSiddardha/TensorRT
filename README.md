@@ -240,4 +240,5 @@ For Linux platforms, we recommend that you generate a docker container for build
 
 ## Known Issues
 
+- **Ubuntu 24.04 Installation Issues**: For TensorRT 10.13.3.9-1+cuda12.9 on Ubuntu 24.04, certain packages (libnvinfer-doc, cross-compilation packages) are missing from the NVIDIA repository. See [Ubuntu 24.04 Installation Guide](documents/UBUNTU_24.04_INSTALLATION_GUIDE.md) for workarounds and solutions.
 - Please refer to [TensorRT Release Notes](https://docs.nvidia.com/deeplearning/tensorrt/release-notes)

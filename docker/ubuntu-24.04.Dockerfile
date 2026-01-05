@@ -78,6 +78,8 @@ RUN python3 -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
 # Install TensorRT
+# Note: Using tarball installation to avoid repository issues on Ubuntu 24.04
+# See documents/UBUNTU_24.04_INSTALLATION_GUIDE.md for details about Issue #4593
 RUN if [ "${CUDA_VERSION:0:2}" = "13" ]; then \
     wget https://developer.nvidia.com/downloads/compute/machine-learning/tensorrt/10.14.1/tars/TensorRT-10.14.1.48.Linux.x86_64-gnu.cuda-13.0.tar.gz \
     && tar -xf TensorRT-10.14.1.48.Linux.x86_64-gnu.cuda-13.0.tar.gz \
