@@ -30,6 +30,9 @@ If the output comparison fails, the next step is generally to isolate the
 problematic layer(s) in the model contributing to the accuracy failure. See
 [How to Debug Accuracy](../how-to/debug_accuracy.md) for techniques on how to do this.
 
+For specific guidance on debugging FP16 NaN issues, including workarounds for
+`--trt-outputs mark all` errors, see [Debugging FP16 NaN Output Issues](./debug_fp16_nan_issues.md).
+
 ## Overriding precision constraints
 
 Once you've identified the problematic layer(s), the next step is to override

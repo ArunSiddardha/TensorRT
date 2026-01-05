@@ -1,0 +1,13 @@
+# Ignore debug output directory
+fp16_debug_output/
+
+# Ignore generated files
+*.onnx
+*.json
+*.log
+*.txt
+
+# Ignore Python cache
+__pycache__/
+*.pyc
+*.pyo

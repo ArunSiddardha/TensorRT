@@ -9,6 +9,9 @@ at each branch, two links are provided so you can choose the one that best match
 If you're using an ONNX model, try [sanitizing it](../examples/cli/surgeon/02_folding_constants/) before
 proceeding, as this may solve the problem in some cases.
 
+**Note:** If you're specifically debugging FP16 NaN issues, see the dedicated guide:
+[Debugging FP16 NaN Output Issues](./debug_fp16_nan_issues.md)
+
 
 ## Does Real Input Data Make A Difference?
 
