@@ -11,6 +11,7 @@
 - Parsers:
   - Added support for the `Attention` operator
   - Improved refit for `ConstantOfShape` nodes
+  - Fixed `GridSample` operator to support ONNX opset 20+ mode attribute names (`linear`/`cubic` in addition to `bilinear`/`bicubic`)
 
 - Demos
   - demoDiffusion:
