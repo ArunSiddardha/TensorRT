@@ -16,6 +16,7 @@
  */
 
 #include "utils.h"
+#include <cuda_runtime_api.h>
 
 #if defined(_WIN32)
 #if !defined(WIN32_LEAN_AND_MEAN)
@@ -161,6 +162,156 @@ void throwPyError(PyObject* type, std::string const& message)
 {
     PyErr_SetString(type, message.data());
     throw py::error_already_set();
+}
+
+std::pair<int, int> getGpuComputeCapability()
+{
+    int device = 0;
+    cudaError_t err = cudaGetDevice(&device);
+    if (err != cudaSuccess)
+    {
+        std::cerr << "[TRT] [W] Failed to get current CUDA device: " << cudaGetErrorString(err) << std::endl;
+        return {-1, -1};
+    }
+
+    cudaDeviceProp prop;
+    err = cudaGetDeviceProperties(&prop, device);
+    if (err != cudaSuccess)
+    {
+        std::cerr << "[TRT] [W] Failed to get device properties: " << cudaGetErrorString(err) << std::endl;
+        return {-1, -1};
+    }
+
+    return {prop.major, prop.minor};
+}
+
+bool isFP8Supported()
+{
+    auto [major, minor] = getGpuComputeCapability();
+    if (major < 0)
+    {
+        return false;
+    }
+
+    // FP8 is supported on:
+    // - Hopper (SM 90+)
+    // - Ada Lovelace (SM 89)
+    // NOT supported on:
+    // - Jetson Thor (SM 110) - despite marketing claims
+    // - Ampere (SM 80-87)
+    // - Other architectures
+    
+    int computeCapability = major * 10 + minor;
+    
+    // Ada Lovelace: SM 89
+    if (computeCapability == 89)
+    {
+        return true;
+    }
+    
+    // Hopper and beyond: SM 90+
+    // Note: Explicitly exclude SM 110 (Jetson Thor) which doesn't have true FP8 support
+    if (major == 9 && minor >= 0)
+    {
+        return true;
+    }
+    
+    // Blackwell and future architectures (SM 100+) - but exclude Jetson Thor (SM 110)
+    if (major >= 10 && computeCapability != 110)
+    {
+        // Future architectures assumed to support FP8, but Jetson Thor (SM 110) is excluded
+        return true;
+    }
+    
+    return false;
+}
+
+bool isFP4Supported()
+{
+    auto [major, minor] = getGpuComputeCapability();
+    if (major < 0)
+    {
+        return false;
+    }
+
+    // FP4 support is very limited and experimental
+    // Currently not widely supported in hardware
+    // Jetson Thor (SM 110) advertises FP4 but doesn't actually support it
+    
+    // For now, return false for all architectures as FP4 is not production-ready
+    // This can be updated when true hardware FP4 support is available
+    return false;
+}
+
+void validateBuilderFlagsForGpu(nvinfer1::IBuilderConfig const& config, nvinfer1::ILogger& logger)
+{
+    auto [major, minor] = getGpuComputeCapability();
+    if (major < 0)
+    {
+        // Could not determine GPU capability, skip validation
+        return;
+    }
+
+    int computeCapability = major * 10 + minor;
+    std::string gpuName;
+    
+    // Get GPU name for better error messages
+    int device = 0;
+    cudaGetDevice(&device);
+    cudaDeviceProp prop;
+    if (cudaGetDeviceProperties(&prop, device) == cudaSuccess)
+    {
+        gpuName = prop.name;
+    }
+    else
+    {
+        gpuName = "Unknown GPU";
+    }
+
+    // Check FP8 flag
+    bool fp8Requested = config.getFlag(nvinfer1::BuilderFlag::kFP8);
+    if (fp8Requested && !isFP8Supported())
+    {
+        std::ostringstream msg;
+        msg << "[TRT] [W] BuilderFlag::FP8 is set, but FP8 is not supported on " << gpuName 
+            << " (compute capability " << major << "." << minor << "). "
+            << "TensorRT will silently fall back to FP32, which may result in larger engine sizes "
+            << "and lower performance than expected.\n"
+            << "[TRT] [W] FP8 is supported on:\n"
+            << "[TRT] [W]   - NVIDIA Hopper GPUs (SM 90+): H100, H200\n"
+            << "[TRT] [W]   - NVIDIA Ada Lovelace GPUs (SM 89): RTX 40 series\n"
+            << "[TRT] [W] Consider using BuilderFlag::FP16 or BuilderFlag::INT8 instead for better performance "
+            << "on this hardware.";
+        
+        logger.log(nvinfer1::ILogger::Severity::kWARNING, msg.str().c_str());
+    }
+
+    // Check FP4 flag
+    bool fp4Requested = config.getFlag(nvinfer1::BuilderFlag::kFP4);
+    if (fp4Requested && !isFP4Supported())
+    {
+        std::ostringstream msg;
+        msg << "[TRT] [W] BuilderFlag::FP4 is set, but FP4 is not supported on " << gpuName 
+            << " (compute capability " << major << "." << minor << "). "
+            << "TensorRT will silently fall back to FP32, which may result in larger engine sizes "
+            << "and lower performance than expected.\n"
+            << "[TRT] [W] FP4 support is currently experimental and not widely available in hardware.\n"
+            << "[TRT] [W] Consider using BuilderFlag::FP16 or BuilderFlag::INT8 instead for better performance.";
+        
+        logger.log(nvinfer1::ILogger::Severity::kWARNING, msg.str().c_str());
+    }
+
+    // Special warning for Jetson Thor (SM 110)
+    if (computeCapability == 110 && (fp8Requested || fp4Requested))
+    {
+        std::ostringstream msg;
+        msg << "[TRT] [W] Jetson Thor (SM 110) advertises FP8/FP4 throughput in marketing materials, "
+            << "but TensorRT does not currently support true FP8/FP4 acceleration on this platform. "
+            << "The engine will use FP32 precision instead. "
+            << "For optimal performance on Jetson Thor, use BuilderFlag::FP16 or BuilderFlag::INT8.";
+        
+        logger.log(nvinfer1::ILogger::Severity::kWARNING, msg.str().c_str());
+    }
 }
 
 } // namespace utils

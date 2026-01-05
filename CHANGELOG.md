@@ -16,6 +16,18 @@
   - demoDiffusion:
     - Added support for the Cosmos-Predict2 text2image and video2world pipelines
 
+- Bug Fixes
+  - **Issue #4590**: Fixed silent fallback to FP32 when FP8/FP4 flags are set on unsupported hardware
+    - Added GPU capability validation before building engines with FP8/FP4 flags
+    - TensorRT now emits clear WARNING messages when FP8/FP4 is requested on unsupported GPUs
+    - Warnings include:
+      - Current GPU name and compute capability
+      - List of supported GPUs for FP8/FP4 (Hopper SM 90+, Ada Lovelace SM 89)
+      - Recommendation to use FP16 or INT8 as alternatives
+    - Special warning for Jetson Thor (SM 110) which advertises FP8/FP4 in marketing but lacks TensorRT support
+    - Maintains backward compatibility - builds still succeed with fallback to FP32
+    - Affects: `build_serialized_network`, `build_serialized_network_to_stream`, `build_engine_with_config`
+
 
 ## 10.13.3 GA - 2025-9-8
 - Added support for TensorRT API Capture and Replay feature, see the [developer guide](https://docs.nvidia.com/deeplearning/tensorrt/latest/inference-library/advanced.html) for more information.

@@ -190,6 +190,24 @@ void doNothingDel(const T& self)
 // https://nvbugs/3479811 Create a wrapper for C++ to python throw
 void throwPyError(PyObject* type, std::string const& message = "python error");
 
+// GPU capability checking functions for precision support validation
+//! \\brief Get the compute capability of the current GPU device
+//! \\return A pair of (major, minor) compute capability, or (-1, -1) on error
+std::pair<int, int> getGpuComputeCapability();
+
+//! \\brief Check if FP8 is supported on the current GPU
+//! \\return true if FP8 is supported, false otherwise
+bool isFP8Supported();
+
+//! \\brief Check if FP4 is supported on the current GPU
+//! \\return true if FP4 is supported, false otherwise
+bool isFP4Supported();
+
+//! \\brief Validate builder flags against GPU capabilities and emit warnings
+//! \\param config The builder configuration to validate
+//! \\param logger The logger to use for warnings
+void validateBuilderFlagsForGpu(nvinfer1::IBuilderConfig const& config, nvinfer1::ILogger& logger);
+
 } // namespace utils
 
 #define PY_ASSERT_RUNTIME_ERROR(assertion, msg)                                                                        \

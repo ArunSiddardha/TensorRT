@@ -1913,12 +1913,17 @@ void bindCore(py::module& m)
         .def("create_builder_config", &IBuilder::createBuilderConfig, BuilderDoc::create_builder_config,
             py::keep_alive<0, 1>{})
         .def("build_serialized_network",
-            static_cast<nvinfer1::IHostMemory* (IBuilder::*) (INetworkDefinition&, IBuilderConfig&) noexcept>(
-                &IBuilder::buildSerializedNetwork),
+            [](IBuilder& self, INetworkDefinition& network, IBuilderConfig& config) {
+                // Validate builder flags against GPU capabilities before building
+                utils::validateBuilderFlagsForGpu(config, *self.getLogger());
+                return self.buildSerializedNetwork(network, config);
+            },
             "network"_a, "config"_a, BuilderDoc::build_serialized_network, py::call_guard<py::gil_scoped_release>{})
         .def(
             "build_serialized_network",
             [](IBuilder& self, INetworkDefinition& network, IBuilderConfig& config, py::object& kernel_text_obj) {
+                // Validate builder flags against GPU capabilities before building
+                utils::validateBuilderFlagsForGpu(config, *self.getLogger());
                 IHostMemory* kernel_text = nullptr;
                 auto result = self.buildSerializedNetwork(network, config, kernel_text);
                 {
@@ -1932,10 +1937,21 @@ void bindCore(py::module& m)
             },
             "network"_a, "config"_a, "kernel_text"_a, BuilderDoc::build_serialized_network,
             py::call_guard<py::gil_scoped_release>{})
-        .def("build_serialized_network_to_stream", &IBuilder::buildSerializedNetworkToStream, "network"_a, "config"_a,
-            "writer"_a, BuilderDoc::build_serialized_network_to_stream, py::call_guard<py::gil_scoped_release>{})
-        .def("build_engine_with_config", &IBuilder::buildEngineWithConfig, "network"_a, "config"_a,
-            BuilderDoc::build_engine_with_config, py::call_guard<py::gil_scoped_release>{})
+        .def("build_serialized_network_to_stream",
+            [](IBuilder& self, INetworkDefinition& network, IBuilderConfig& config, IStreamWriter& writer) {
+                // Validate builder flags against GPU capabilities before building
+                utils::validateBuilderFlagsForGpu(config, *self.getLogger());
+                return self.buildSerializedNetworkToStream(network, config, writer);
+            },
+            "network"_a, "config"_a, "writer"_a, BuilderDoc::build_serialized_network_to_stream, 
+            py::call_guard<py::gil_scoped_release>{})
+        .def("build_engine_with_config",
+            [](IBuilder& self, INetworkDefinition& network, IBuilderConfig& config) {
+                // Validate builder flags against GPU capabilities before building
+                utils::validateBuilderFlagsForGpu(config, *self.getLogger());
+                return self.buildEngineWithConfig(network, config);
+            },
+            "network"_a, "config"_a, BuilderDoc::build_engine_with_config, py::call_guard<py::gil_scoped_release>{})
         .def("is_network_supported", &IBuilder::isNetworkSupported, "network"_a, "config"_a,
             BuilderDoc::is_network_supported, py::call_guard<py::gil_scoped_release>{})
         .def_property_readonly("logger", &IBuilder::getLogger)
