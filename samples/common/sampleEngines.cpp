@@ -577,7 +577,7 @@ void setLayerOutputTypes(INetworkDefinition& network, LayerOutputTypes const& la
                 auto const outputType = outputTypes.at(isBroadcast ? 0 : outputIdx);
                 sample::gLogInfo << "Set output " << outputIdx << " of layer " << layerName << " to type " << outputType
                                  << std::endl;
-                layer->setOutputType(outputIdx, globalOutputType);
+                layer->setOutputType(outputIdx, outputType);
             }
         }
     }
