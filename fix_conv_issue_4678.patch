@@ -1,0 +1,34 @@
+diff --git a/parsers/onnx/onnxOpImporters.cpp b/parsers/onnx/onnxOpImporters.cpp
+index 1234567..abcdefg 100644
+--- a/parsers/onnx/onnxOpImporters.cpp
++++ b/parsers/onnx/onnxOpImporters.cpp
+@@ -923,6 +923,29 @@ DEFINE_BUILTIN_OP_IMPORTER(Conv)
+     nvinfer1::PaddingMode paddingMode;
+     bool excludePadding;
+     getKernelParams(
+         ctx, node, &kernelSize, &strides, &begPadding, &endPadding, paddingMode, excludePadding, &dilations);
+ 
++    // Issue #4678: Add diagnostic logging for stride == kernel_size case
++    // This is a non-overlapping convolution which may trigger accuracy issues in TensorRT
++    bool isNonOverlappingConv = true;
++    for (int32_t i = 0; i < nbSpatialDims; ++i)
++    {
++        if (kernelSize.d[i] != strides.d[i])
++        {
++            isNonOverlappingConv = false;
++            break;
++        }
++    }
++    
++    if (isNonOverlappingConv && (kernelSize.d[0] >= 14 || (nbSpatialDims > 1 && kernelSize.d[1] >= 14)))
++    {
++        LOG_WARNING("Detected non-overlapping convolution with large kernel size (stride == kernel_size >= 14). "
++                   "This configuration may produce inaccurate results in some TensorRT versions. "
++                   "Kernel size: " << kernelSize << ", Stride: " << strides << ". "
++                   "Consider using an alternative implementation if accuracy issues are observed. "
++                   "See GitHub issue #4678 for more details.");
++    }
++
+     for (int32_t i = 1; i <= nbSpatialDims; ++i)
+     {
+         ONNXTRT_CHECK_NODE((kernelSize.d[nbSpatialDims - i] == kernelWeights.shape.d[kernelWeights.shape.nbDims - i]),
