@@ -46,6 +46,14 @@ public:
 
     CUresult cuGetErrorString(CUresult error, char const** pStr) const;
 
+    CUresult cuInit(uint32_t flags) const;
+
+    CUresult cuCtxGetCurrent(CUcontext* pctx) const;
+
+    CUresult cuCtxSetCurrent(CUcontext ctx) const;
+
+    CUresult cuDevicePrimaryCtxRetain(CUcontext* pctx, CUdevice dev) const;
+
     CUresult cuFuncSetAttribute(CUfunction hfunc, CUfunction_attribute attrib, int32_t value) const;
 
     CUresult cuLinkComplete(CUlinkState state, void** cubinOut, size_t* sizeOut) const;
@@ -95,6 +103,10 @@ public:
 
 private:
     void* handle;
+    CUresult (*_cuInit)(uint32_t);
+    CUresult (*_cuCtxGetCurrent)(CUcontext*);
+    CUresult (*_cuCtxSetCurrent)(CUcontext);
+    CUresult (*_cuDevicePrimaryCtxRetain)(CUcontext*, CUdevice);
     CUresult (*_cuGetErrorName)(CUresult, char const**);
     CUresult (*_cuGetErrorString)(CUresult, char const**);
     CUresult (*_cuFuncSetAttribute)(CUfunction, CUfunction_attribute, int32_t);
@@ -164,6 +176,8 @@ public:
         , mDriverWrapper(&driverWrapper)
         , mLoadResult(CUDA_ERROR_NOT_INITIALIZED)
     {
+        // Ensure CUDA context is initialized before loading module
+        ensureCudaContext(driverWrapper);
         mLoadResult = mDriverWrapper->cuModuleLoadData(&mModule, image);
     }
 
@@ -238,6 +252,53 @@ private:
     CUmodule mModule;
     CUDADriverWrapper const* mDriverWrapper;
     CUresult mLoadResult;
+
+    // Helper function to ensure CUDA context is initialized
+    static void ensureCudaContext(CUDADriverWrapper const& driverWrapper)
+    {
+        // Initialize CUDA driver API if not already done
+        CUresult initResult = driverWrapper.cuInit(0);
+        if (initResult != CUDA_SUCCESS && initResult != CUDA_ERROR_ALREADY_INITIALIZED)
+        {
+            char const* errStr = nullptr;
+            driverWrapper.cuGetErrorString(initResult, &errStr);
+            fprintf(stderr, "CUDA cuInit failed: %s\n", errStr ? errStr : "unknown error");
+            return;
+        }
+
+        // Check if a context already exists on the current thread
+        CUcontext currentCtx = nullptr;
+        CUresult ctxResult = driverWrapper.cuCtxGetCurrent(&currentCtx);
+        
+        if (ctxResult == CUDA_SUCCESS && currentCtx != nullptr)
+        {
+            // Context already exists, nothing to do
+            return;
+        }
+
+        // No context exists, create one using the primary context for the current device
+        int deviceId = 0;
+        cudaError_t cudaErr = cudaGetDevice(&deviceId);
+        if (cudaErr != cudaSuccess)
+        {
+            fprintf(stderr, "cudaGetDevice failed: %s\n", cudaGetErrorString(cudaErr));
+            return;
+        }
+
+        // Retain and set the primary context for this device
+        CUcontext primaryCtx = nullptr;
+        CUresult retainResult = driverWrapper.cuDevicePrimaryCtxRetain(&primaryCtx, deviceId);
+        if (retainResult == CUDA_SUCCESS && primaryCtx != nullptr)
+        {
+            driverWrapper.cuCtxSetCurrent(primaryCtx);
+        }
+        else
+        {
+            char const* errStr = nullptr;
+            driverWrapper.cuGetErrorString(retainResult, &errStr);
+            fprintf(stderr, "cuDevicePrimaryCtxRetain failed: %s\n", errStr ? errStr : "unknown error");
+        }
+    }
 };
 
 // Helper function to create a unique_ptr to CudaModule
