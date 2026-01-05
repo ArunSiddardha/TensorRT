@@ -20,6 +20,7 @@
 | [disentangledAttentionPlugin](disentangledAttentionPlugin) | DisentangledAttention_TRT | 2 |
 | [efficientNMSPlugin](efficientNMSPlugin) [DEPRECATED] | EfficientNMS_TRT | 1 |
 | [efficientNMSONNXPlugin](efficientNMSPlugin) [DEPRECATED] | EfficientNMS_ONNX_TRT | 1 |
+| [efficientRangeScanPlugin](efficientRangeScanPlugin) | EfficientRangeScan_TRT | 1 |
 | [embLayerNormPlugin](embLayerNormPlugin) [DEPRECATED]| CustomEmbLayerNormPluginDynamic | 1, 2, 3 |
 | [embLayerNormPlugin](embLayerNormPlugin) | CustomEmbLayerNormPluginDynamic | 4, 5, 6 |
 | [fcPlugin](fcPlugin) [DEPRECATED] | CustomFCPluginDynamic | 1 |

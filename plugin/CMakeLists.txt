@@ -43,6 +43,7 @@ set(TRT_PLUGIN_NAMES
     detectionLayerPlugin
     disentangledAttentionPlugin
     efficientNMSPlugin
+    efficientRangeScanPlugin
     flattenConcat
     generateDetectionPlugin
     gridAnchorPlugin
@@ -369,6 +370,7 @@ set(PLUGIN_LISTS
     detectionLayerPlugin
     disentangledAttentionPlugin
     efficientNMSPlugin
+    efficientRangeScanPlugin
     flattenConcat
     generateDetectionPlugin
     gridAnchorPlugin
