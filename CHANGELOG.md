@@ -10,6 +10,7 @@
 
 - Parsers:
   - Added support for the `Attention` operator
+  - Added support for ONNX opset 23 `RMSNormalization` operator - [#4639](https://github.com/NVIDIA/TensorRT/issues/4639)
   - Improved refit for `ConstantOfShape` nodes
 
 - Demos
