@@ -293,6 +293,13 @@ void dumpRefittable(nvinfer1::ICudaEngine& engine);
 nvinfer1::ICudaEngine* loadEngine(std::string const& engine, int32_t DLACore, std::ostream& err);
 
 //!
+//! \brief Validate if a file path is writable before attempting to save
+//!
+//! \return boolean Return true if the path is valid and writable
+//!
+bool validateSaveEnginePath(std::string const& fileName, std::ostream& err);
+
+//!
 //! \brief Save an engine into a file
 //!
 //! \return boolean Return true if the engine was successfully saved

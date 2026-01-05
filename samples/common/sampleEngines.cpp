@@ -25,6 +25,9 @@
 #include <set>
 #include <string>
 #include <vector>
+#include <sys/stat.h>
+#include <cerrno>
+#include <cstring>
 
 #include "NvInfer.h"
 #include "NvOnnxParser.h"
@@ -1578,6 +1581,69 @@ ICudaEngine* loadEngine(std::string const& engine, int32_t DLACore, std::ostream
     BuildEnvironment env(/* isSafe */ false, /* versionCompatible */ false, DLACore, "", getTempfileControlDefaults());
     SystemOptions sys;
     return loadEngineToBuildEnv(engine, env, err, sys, false) ? env.engine.release() : nullptr;
+}
+
+bool validateSaveEnginePath(std::string const& fileName, std::ostream& err)
+{
+    // Extract directory path from the file name
+    std::string dirPath;
+    size_t lastSlash = fileName.find_last_of("/\\");
+    
+    if (lastSlash != std::string::npos)
+    {
+        dirPath = fileName.substr(0, lastSlash);
+    }
+    else
+    {
+        // No directory specified, use current directory
+        dirPath = ".";
+    }
+
+    // Check if directory exists
+    struct stat info;
+    if (stat(dirPath.c_str(), &info) != 0)
+    {
+        err << "Cannot access directory: " << dirPath << " (Error: " << std::strerror(errno) << ")" << std::endl;
+        err << "Please ensure the directory exists and is accessible." << std::endl;
+        return false;
+    }
+    
+    // Check if it's actually a directory
+    if (!(info.st_mode & S_IFDIR))
+    {
+        err << "Path is not a directory: " << dirPath << std::endl;
+        return false;
+    }
+
+    // Try to create a test file to verify write permissions
+    std::string testFile = dirPath + "/.trtexec_write_test";
+    std::ofstream testStream(testFile, std::ios::binary);
+    if (!testStream)
+    {
+        err << "Cannot write to directory: " << dirPath << " (Error: " << std::strerror(errno) << ")" << std::endl;
+        err << "Please check directory permissions." << std::endl;
+        return false;
+    }
+    testStream.close();
+    
+    // Clean up test file
+    std::remove(testFile.c_str());
+
+    // If file already exists, check if it's writable
+    if (stat(fileName.c_str(), &info) == 0)
+    {
+        // File exists, try to open it for writing to verify permissions
+        std::ofstream existingFile(fileName, std::ios::binary | std::ios::app);
+        if (!existingFile)
+        {
+            err << "Cannot overwrite existing file: " << fileName << " (Error: " << std::strerror(errno) << ")" << std::endl;
+            err << "Please check file permissions." << std::endl;
+            return false;
+        }
+        existingFile.close();
+    }
+
+    return true;
 }
 
 bool saveEngine(ICudaEngine const& engine, std::string const& fileName, std::ostream& err)

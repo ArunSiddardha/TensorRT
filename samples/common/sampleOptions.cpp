@@ -26,6 +26,7 @@
 
 #include "NvInfer.h"
 #include "logger.h"
+#include "sampleEngines.h"
 #include "sampleOptions.h"
 #include "sampleUtils.h"
 
@@ -1434,6 +1435,12 @@ void BuildOptions::parse(Arguments& arguments)
     if (getAndDelOption(arguments, "--saveEngine", engine))
     {
         save = true;
+        // Validate the save path early to avoid wasting time building the engine
+        std::ostringstream errStream;
+        if (!validateSaveEnginePath(engine, errStream))
+        {
+            throw std::invalid_argument("Invalid --saveEngine path: " + engine + "\n" + errStream.str());
+        }
     }
     if (load && save)
     {
