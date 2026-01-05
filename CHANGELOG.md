@@ -483,6 +483,8 @@ TensorRT OSS release corresponding to TensorRT 8.6.1.6 GA release.
 - Updates since [TensorRT 8.6.0 EA release](https://docs.nvidia.com/deeplearning/tensorrt/release-notes/#rel-8-6-0-EA).
 - Please refer to the [TensorRT 8.6.1.6 GA release notes](https://docs.nvidia.com/deeplearning/tensorrt/release-notes/#rel-8-6-1) for more information.
 
+**Note on Patch Versions:** NGC containers may ship with specific patch versions within the 8.6.1 release family (e.g., 8.6.1.2). These patch versions are not binary compatible with each other - engines built with one patch version cannot be loaded by another. This is expected behavior and not a documentation error.
+
 Key Features and Updates:
 
 - Added a new flag `--use-cuda-graph` to demoDiffusion to improve performance.
