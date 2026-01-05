@@ -684,6 +684,8 @@ class DiffusionPipeline(ABC):
         weight_streaming = getattr(obj, 'weight_streaming', False)
         int8amp = model_config.get('use_int8', False)
         precision_constraints = 'prefer' if int8amp else 'none'
+        # Get memory pool limit if specified for this model (useful for VAE optimization)
+        memory_pool_limit = getattr(obj, 'memory_pool_limit', None)
         engine.build(
             model_config["onnx_opt_path"],
             strongly_typed=strongly_typed,
@@ -702,6 +704,7 @@ class DiffusionPipeline(ABC):
             verbose=self.verbose,
             builder_optimization_level=optimization_level,
             precision_constraints=precision_constraints,
+            memory_pool_limit=memory_pool_limit,
         )
 
     def _refit_engine(self, obj, model_name, model_config):

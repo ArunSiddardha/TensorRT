@@ -336,6 +336,8 @@ class StableVideoDiffusionPipeline(StableDiffusionPipeline):
             engine = engine_module.Engine(engine_path[model_name])
             if not os.path.exists(engine_path[model_name]):
                 update_output_names = obj.get_output_names() + obj.extra_output_names if obj.extra_output_names else None
+                # Get memory pool limit if specified for this model (useful for VAE optimization)
+                memory_pool_limit = getattr(obj, 'memory_pool_limit', None)
                 engine.build(onnx_opt_path[model_name],
                     fp16=True,
                     input_profile=obj.get_input_profile(
@@ -346,7 +348,9 @@ class StableVideoDiffusionPipeline(StableDiffusionPipeline):
                     enable_all_tactics=enable_all_tactics,
                     timing_cache=timing_cache,
                     update_output_names=update_output_names,
-                    native_instancenorm=False)
+                    native_instancenorm=False,
+                    memory_pool_limit=memory_pool_limit,
+                )
             self.engine[model_name] = engine
 
         # Load TensorRT engines

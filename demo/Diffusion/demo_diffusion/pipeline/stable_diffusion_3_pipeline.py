@@ -299,6 +299,8 @@ class StableDiffusion3Pipeline:
                 update_output_names = obj.get_output_names() + obj.extra_output_names if obj.extra_output_names else None
                 extra_build_args = {'verbose': self.verbose}
                 fp16amp = obj.fp16
+                # Get memory pool limit if specified for this model (useful for VAE optimization)
+                memory_pool_limit = getattr(obj, 'memory_pool_limit', None)
                 engine.build(onnx_opt_path[model_name],
                     fp16=fp16amp,
                     input_profile=obj.get_input_profile(
@@ -308,7 +310,8 @@ class StableDiffusion3Pipeline:
                     enable_all_tactics=enable_all_tactics,
                     timing_cache=timing_cache,
                     update_output_names=update_output_names,
-                    verbose=self.verbose
+                    verbose=self.verbose,
+                    memory_pool_limit=memory_pool_limit,
                 )
             self.engine[model_name] = engine
 

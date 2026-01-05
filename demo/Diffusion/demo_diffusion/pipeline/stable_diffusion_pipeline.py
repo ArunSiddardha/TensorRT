@@ -593,6 +593,8 @@ class StableDiffusionPipeline:
                 strongly_typed = False if not use_fp8[model_name] else True
                 int8amp = use_int8.get('model_name', False)
                 precision_constraints = 'prefer' if int8amp else 'none'
+                # Get memory pool limit if specified for this model (useful for VAE optimization)
+                memory_pool_limit = getattr(obj, 'memory_pool_limit', None)
                 engine.build(onnx_opt_path[model_name],
                     strongly_typed=strongly_typed,
                     fp16=fp16amp,
@@ -610,6 +612,7 @@ class StableDiffusionPipeline:
                     verbose=self.verbose,
                     builder_optimization_level=optimization_level,
                     precision_constraints=precision_constraints,
+                    memory_pool_limit=memory_pool_limit,
                 )
             self.engine[model_name] = engine
 

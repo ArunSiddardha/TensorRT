@@ -169,6 +169,7 @@ class Engine:
         weight_streaming=False,
         builder_optimization_level=3,
         precision_constraints='none',
+        memory_pool_limit=None,
     ):
         print(f"Building TensorRT engine for {onnx_path}: {self.engine_path}")
 
@@ -198,6 +199,10 @@ class Engine:
             f"--builder-optimization-level {builder_optimization_level}",
             f"--precision-constraints {precision_constraints}",
         ])
+
+        # Memory pool limit for workspace memory optimization
+        if memory_pool_limit is not None:
+            build_args.append(f"--pool-limit workspace:{memory_pool_limit}")
 
         # Timing cache
         if timing_cache:

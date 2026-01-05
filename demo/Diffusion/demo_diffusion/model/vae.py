@@ -51,6 +51,7 @@ class VAEModel(base_model.BaseModel):
         tf32=False,
         bf16=False,
         max_batch_size=16,
+        vae_memory_pool_limit=None,
     ):
         super(VAEModel, self).__init__(
             version,
@@ -65,6 +66,10 @@ class VAEModel(base_model.BaseModel):
             max_batch_size=max_batch_size,
         )
         self.subfolder = "vae"
+        # Set memory pool limit for VAE to optimize VRAM usage during engine build
+        # Default to 1GB if not specified, which is sufficient for most VAE models
+        # This addresses issue #3749 where VAE was allocating 12GB unnecessarily
+        self.memory_pool_limit = vae_memory_pool_limit if vae_memory_pool_limit is not None else "1G"
         self.vae_decoder_model_dir = load.get_checkpoint_dir(
             self.framework_model_dir, self.version, self.pipeline, self.subfolder
         )
@@ -142,6 +147,7 @@ class SD3_VAEDecoderModel(base_model.BaseModel):
         framework_model_dir,
         max_batch_size,
         fp16=False,
+        vae_memory_pool_limit=None,
     ):
         super(SD3_VAEDecoderModel, self).__init__(
             version,
@@ -154,6 +160,10 @@ class SD3_VAEDecoderModel(base_model.BaseModel):
             max_batch_size=max_batch_size,
         )
         self.subfolder = "sd3"
+        # Set memory pool limit for VAE to optimize VRAM usage during engine build
+        # Default to 1GB if not specified, which is sufficient for most VAE models
+        # This addresses issue #3749 where VAE was allocating 12GB unnecessarily
+        self.memory_pool_limit = vae_memory_pool_limit if vae_memory_pool_limit is not None else "1G"
 
     def get_model(self, torch_inference=""):
         dtype = torch.float16 if self.fp16 else torch.float32
@@ -336,6 +346,7 @@ class VAEEncoderModel(base_model.BaseModel):
         max_batch_size=16,
         do_classifier_free_guidance=False,
         kontext_resolution=None,
+        vae_memory_pool_limit=None,
     ):
         super(VAEEncoderModel, self).__init__(
             version,
@@ -351,6 +362,10 @@ class VAEEncoderModel(base_model.BaseModel):
         )
         self.kontext_resolution = kontext_resolution
         self.subfolder = "vae"
+        # Set memory pool limit for VAE to optimize VRAM usage during engine build
+        # Default to 1GB if not specified, which is sufficient for most VAE models
+        # This addresses issue #3749 where VAE was allocating 12GB unnecessarily
+        self.memory_pool_limit = vae_memory_pool_limit if vae_memory_pool_limit is not None else "1G"
         self.vae_encoder_model_dir = load.get_checkpoint_dir(
             framework_model_dir, version, self.pipeline, self.subfolder
         )
@@ -443,6 +458,7 @@ class SD3_VAEEncoderModel(base_model.BaseModel):
         framework_model_dir,
         max_batch_size,
         fp16=False,
+        vae_memory_pool_limit=None,
     ):
         super(SD3_VAEEncoderModel, self).__init__(
             version,
@@ -455,6 +471,10 @@ class SD3_VAEEncoderModel(base_model.BaseModel):
             max_batch_size=max_batch_size,
         )
         self.subfolder = "sd3"
+        # Set memory pool limit for VAE to optimize VRAM usage during engine build
+        # Default to 1GB if not specified, which is sufficient for most VAE models
+        # This addresses issue #3749 where VAE was allocating 12GB unnecessarily
+        self.memory_pool_limit = vae_memory_pool_limit if vae_memory_pool_limit is not None else "1G"
 
     def get_model(self, torch_inference=""):
         dtype = torch.float16 if self.fp16 else torch.float32
@@ -520,6 +540,7 @@ class AutoencoderKLWanModel(base_model.BaseModel):
         tf32=False,
         bf16=False,
         max_batch_size=16,
+        vae_memory_pool_limit=None,
     ):
         super(AutoencoderKLWanModel, self).__init__(
             version,
@@ -534,6 +555,10 @@ class AutoencoderKLWanModel(base_model.BaseModel):
             max_batch_size=max_batch_size,
         )
         self.subfolder = "vae"
+        # Set memory pool limit for VAE to optimize VRAM usage during engine build
+        # Default to 1GB if not specified, which is sufficient for most VAE models
+        # This addresses issue #3749 where VAE was allocating 12GB unnecessarily
+        self.memory_pool_limit = vae_memory_pool_limit if vae_memory_pool_limit is not None else "1G"
         self.vae_decoder_model_dir = load.get_checkpoint_dir(
             self.framework_model_dir, self.version, self.pipeline, self.subfolder
         )
@@ -622,6 +647,7 @@ class AutoencoderKLWanEncoderModel(base_model.BaseModel):
         tf32=False,
         bf16=False,
         max_batch_size=16,
+        vae_memory_pool_limit=None,
     ):
         super(AutoencoderKLWanEncoderModel, self).__init__(
             version,
@@ -636,6 +662,10 @@ class AutoencoderKLWanEncoderModel(base_model.BaseModel):
             max_batch_size=max_batch_size,
         )
         self.subfolder = "vae"
+        # Set memory pool limit for VAE to optimize VRAM usage during engine build
+        # Default to 1GB if not specified, which is sufficient for most VAE models
+        # This addresses issue #3749 where VAE was allocating 12GB unnecessarily
+        self.memory_pool_limit = vae_memory_pool_limit if vae_memory_pool_limit is not None else "1G"
         self.vae_encoder_model_dir = load.get_checkpoint_dir(
             self.framework_model_dir, self.version, self.pipeline, self.subfolder
         )
