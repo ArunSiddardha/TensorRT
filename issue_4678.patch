@@ -1,0 +1,42 @@
+diff --git a/parsers/onnx/CMakeLists.txt b/parsers/onnx/CMakeLists.txt
+index 1234567..abcdefg 100644
+--- a/parsers/onnx/CMakeLists.txt
++++ b/parsers/onnx/CMakeLists.txt
+@@ -50,6 +50,7 @@ set(ONNX_PARSER_SOURCES
+     bfloat16.cpp
+     ConditionalHelpers.cpp
+     errorHelpers.cpp
++    conv_stride_kernel_fix.cpp
+     ImporterContext.cpp
+     importerUtils.cpp
+     LoopHelpers.cpp
+diff --git a/parsers/onnx/onnxOpImporters.cpp b/parsers/onnx/onnxOpImporters.cpp
+index 1234567..abcdefg 100644
+--- a/parsers/onnx/onnxOpImporters.cpp
++++ b/parsers/onnx/onnxOpImporters.cpp
+@@ -30,6 +30,7 @@
+ #include "onnxOpImporters.hpp"
+ #include "onnxProtoUtils.hpp"
+ #include "weightUtils.hpp"
++#include "conv_stride_kernel_fix.hpp"
+ 
+ #include <algorithm>
+ #include <cmath>
+@@ -940,6 +941,15 @@ DEFINE_BUILTIN_OP_IMPORTER(Conv)
+     layer->setStrideNd(strides);
+     layer->setPaddingMode(paddingMode);
+     layer->setPrePadding(begPadding);
+     layer->setPostPadding(endPadding);
+     layer->setDilationNd(dilations);
++    
++    // Check for stride == kernel_size case (Issue #4678)
++    if (isStrideEqualToKernel(kernelSize, strides))
++    {
++        LOG_WARNING("Detected Conv layer with stride == kernel_size. "
++                    "This may produce incorrect results (TensorRT Issue #4678). "
++                    "kernel_size=" << kernelSize << ", stride=" << strides);
++    }
++    
+     OnnxAttrs attrs(node, ctx);
+     int32_t ngroup = attrs.get("group", 1);
+     ONNXTRT_CHECK_NODE((nchan == -1 || kernelWeights.shape.d[1] * ngroup == nchan),
