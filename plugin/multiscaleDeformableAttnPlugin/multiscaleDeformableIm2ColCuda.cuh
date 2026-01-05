@@ -354,8 +354,12 @@ __global__ void ms_deformable_im2col_gpu_kernel(int32_t const n, scalar_t const*
                 scalar_t const locH = dataSamplingLoc[dataLocWPtr + 1];
                 scalar_t const weight = dataAttnWeight[dataWeightPtr];
 
-                scalar_t const hIm = locH * spatialH - 0.5;
-                scalar_t const wIm = locW * spatialW - 0.5;
+                // Fix for Issue #4404: Use ONNX grid_sample coordinate transformation
+                // ONNX grid_sample uses [-1, 1] coordinate range with align_corners=False
+                // Formula: pixel_coord = ((normalized_coord + 1) * size - 1) / 2
+                // This correctly maps: -1 -> -0.5, 0 -> (size-1)/2, 1 -> size-0.5
+                scalar_t const hIm = ((locH + 1) * spatialH - 1) / 2;
+                scalar_t const wIm = ((locW + 1) * spatialW - 1) / 2;
 
                 if (hIm > -1 && wIm > -1 && hIm < spatialH && wIm < spatialW)
                 {
@@ -394,7 +398,8 @@ __global__ void ms_deformable_im2col_gpu_kernel<__half>(int32_t const n, __half 
         int32_t dataLocWPtr = dataWeightPtr << 1;
         int32_t const qidStride = numHeads * channels;
         int32_t const dataValuePtrInitOffset = bCol * spatialSize * qidStride;
-        __half const kZERO_POINT_FIVE = __float2half(0.5f);
+        __half const kONE = __float2half(1.0f);
+        __half const kTWO = __float2half(2.0f);
         __half const kMINUS_ONE = __float2half(-1.0f);
         __half const kZERO = __int2half_rz(0);
         __half tpVal = kZERO;
@@ -415,8 +420,10 @@ __global__ void ms_deformable_im2col_gpu_kernel<__half>(int32_t const n, __half 
                 __half const locH = dataSamplingLoc[dataLocWPtr + 1];
                 __half const weight = dataAttnWeight[dataWeightPtr];
 #if __CUDA_ARCH__ >= 530
-                __half const hIm = __hsub(__hmul(locH, spatialHHalf), kZERO_POINT_FIVE);
-                __half const wIm = __hsub(__hmul(locW, spatialWHalf), kZERO_POINT_FIVE);
+                // Fix for Issue #4404: Use ONNX grid_sample coordinate transformation
+                // Formula: pixel_coord = ((normalized_coord + 1) * size - 1) / 2
+                __half const hIm = __hdiv(__hsub(__hmul(__hadd(locH, kONE), spatialHHalf), kONE), kTWO);
+                __half const wIm = __hdiv(__hsub(__hmul(__hadd(locW, kONE), spatialWHalf), kONE), kTWO);
 
                 if (__hgt(hIm, kMINUS_ONE) && __hgt(wIm, kMINUS_ONE) && __hlt(hIm, spatialHHalf)
                     && __hlt(wIm, spatialWHalf))
@@ -426,8 +433,10 @@ __global__ void ms_deformable_im2col_gpu_kernel<__half>(int32_t const n, __half 
                     col = __hadd(col, __hmul(tpVal, weight));
                 }
 #else
-                __half const hIm = __float2half(__half2float(locH) * __half2float(spatialHHalf) - __half2float(kZERO_POINT_FIVE));
-                __half const wIm = __float2half(__half2float(locW) * __half2float(spatialWHalf) - __half2float(kZERO_POINT_FIVE));
+                // Fix for Issue #4404: Use ONNX grid_sample coordinate transformation
+                // Formula: pixel_coord = ((normalized_coord + 1) * size - 1) / 2
+                __half const hIm = __float2half(((__half2float(locH) + 1.0f) * __half2float(spatialHHalf) - 1.0f) / 2.0f);
+                __half const wIm = __float2half(((__half2float(locW) + 1.0f) * __half2float(spatialWHalf) - 1.0f) / 2.0f);
 
                 if((__half2float(hIm)>__half2float(kMINUS_ONE)) && (__half2float(wIm)>__half2float(kMINUS_ONE))
                     && (__half2float(hIm)<__half2float(spatialHHalf)) && (__half2float(wIm)<__half2float(spatialWHalf)))
@@ -496,8 +505,9 @@ __global__ void ms_deformable_col2im_gpu_kernel_shm_blocksize_aware_reduce_v1(in
                 scalar_t const locH = dataSamplingLoc[dataLocWPtr + 1];
                 scalar_t const weight = dataAttnWeight[dataWeightPtr];
 
-                scalar_t const hIm = locH * spatialH - 0.5;
-                scalar_t const wIm = locW * spatialW - 0.5;
+                // Fix for Issue #4404: Use ONNX grid_sample coordinate transformation
+                scalar_t const hIm = ((locH + 1) * spatialH - 1) / 2;
+                scalar_t const wIm = ((locW + 1) * spatialW - 1) / 2;
                 *(cacheGradSamplingLoc + (threadIdx.x << 1)) = 0;
                 *(cacheGradSamplingLoc + ((threadIdx.x << 1) + 1)) = 0;
                 *(cacheGradAttnWeight + threadIdx.x) = 0;
@@ -587,8 +597,9 @@ __global__ void ms_deformable_col2im_gpu_kernel_shm_blocksize_aware_reduce_v2(in
                 scalar_t const locH = dataSamplingLoc[dataLocWPtr + 1];
                 scalar_t const weight = dataAttnWeight[dataWeightPtr];
 
-                scalar_t const hIm = locH * spatialH - 0.5;
-                scalar_t const wIm = locW * spatialW - 0.5;
+                // Fix for Issue #4404: Use ONNX grid_sample coordinate transformation
+                scalar_t const hIm = ((locH + 1) * spatialH - 1) / 2;
+                scalar_t const wIm = ((locW + 1) * spatialW - 1) / 2;
                 *(cacheGradSamplingLoc + (threadIdx.x << 1)) = 0;
                 *(cacheGradSamplingLoc + ((threadIdx.x << 1) + 1)) = 0;
                 *(cacheGradAttnWeight + threadIdx.x) = 0;
@@ -682,8 +693,9 @@ __global__ void ms_deformable_col2im_gpu_kernel_shm_reduce_v1(int32_t const n, s
                 scalar_t const locH = dataSamplingLoc[dataLocWPtr + 1];
                 scalar_t const weight = dataAttnWeight[dataWeightPtr];
 
-                scalar_t const hIm = locH * spatialH - 0.5;
-                scalar_t const wIm = locW * spatialW - 0.5;
+                // Fix for Issue #4404: Use ONNX grid_sample coordinate transformation
+                scalar_t const hIm = ((locH + 1) * spatialH - 1) / 2;
+                scalar_t const wIm = ((locW + 1) * spatialW - 1) / 2;
                 *(cacheGradSamplingLoc + (threadIdx.x << 1)) = 0;
                 *(cacheGradSamplingLoc + ((threadIdx.x << 1) + 1)) = 0;
                 *(cacheGradAttnWeight + threadIdx.x) = 0;
@@ -774,8 +786,9 @@ __global__ void ms_deformable_col2im_gpu_kernel_shm_reduce_v2(int32_t const n, s
                 scalar_t const locH = dataSamplingLoc[dataLocWPtr + 1];
                 scalar_t const weight = dataAttnWeight[dataWeightPtr];
 
-                scalar_t const hIm = locH * spatialH - 0.5;
-                scalar_t const wIm = locW * spatialW - 0.5;
+                // Fix for Issue #4404: Use ONNX grid_sample coordinate transformation
+                scalar_t const hIm = ((locH + 1) * spatialH - 1) / 2;
+                scalar_t const wIm = ((locW + 1) * spatialW - 1) / 2;
                 *(cacheGradSamplingLoc + (threadIdx.x << 1)) = 0;
                 *(cacheGradSamplingLoc + ((threadIdx.x << 1) + 1)) = 0;
                 *(cacheGradAttnWeight + threadIdx.x) = 0;
@@ -875,8 +888,9 @@ __global__ void ms_deformable_col2im_gpu_kernel_shm_reduce_v2_multi_blocks(int32
                 scalar_t const locH = dataSamplingLoc[dataLocWPtr + 1];
                 scalar_t const weight = dataAttnWeight[dataWeightPtr];
 
-                scalar_t const hIm = locH * spatialH - 0.5;
-                scalar_t const wIm = locW * spatialW - 0.5;
+                // Fix for Issue #4404: Use ONNX grid_sample coordinate transformation
+                scalar_t const hIm = ((locH + 1) * spatialH - 1) / 2;
+                scalar_t const wIm = ((locW + 1) * spatialW - 1) / 2;
                 *(cacheGradSamplingLoc + (threadIdx.x << 1)) = 0;
                 *(cacheGradSamplingLoc + ((threadIdx.x << 1) + 1)) = 0;
                 *(cacheGradAttnWeight + threadIdx.x) = 0;
@@ -972,8 +986,9 @@ __global__ void ms_deformable_col2im_gpu_kernel_gm(int32_t const n, scalar_t con
                 scalar_t const locH = dataSamplingLoc[dataLocWPtr + 1];
                 scalar_t const weight = dataAttnWeight[dataWeightPtr];
 
-                scalar_t const hIm = locH * spatialH - 0.5;
-                scalar_t const wIm = locW * spatialW - 0.5;
+                // Fix for Issue #4404: Use ONNX grid_sample coordinate transformation
+                scalar_t const hIm = ((locH + 1) * spatialH - 1) / 2;
+                scalar_t const wIm = ((locW + 1) * spatialW - 1) / 2;
                 if (hIm > -1 && wIm > -1 && hIm < spatialH && wIm < spatialW)
                 {
                     ms_deform_attn_col2im_bilinear_gm(dataValuePtr, spatialH, spatialW, numHeads, channels, hIm, wIm,

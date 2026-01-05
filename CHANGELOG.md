@@ -1,5 +1,14 @@
 # TensorRT OSS Release Changelog
 
+## 10.15 GA - 2026-01-05
+- Plugin changes
+  - **CRITICAL FIX**: Fixed coordinate transformation in `MultiscaleDeformableAttnPlugin` (Issue #4404)
+    - The plugin was using an incorrect coordinate transformation that assumed sampling locations were in [0, 1] range
+    - Updated to use ONNX grid_sample standard with [-1, 1] coordinate range and `align_corners=False` semantics
+    - This fix resolves significant output discrepancies when converting ONNX models (especially DINO/Deformable DETR) to TensorRT
+    - **Impact**: Models using deformable attention will now produce outputs consistent with ONNX Runtime
+    - **Breaking Change**: If you have workarounds for the previous incorrect behavior, you will need to remove them
+
 ## 10.14 GA - 2025-11-7
 - Sample changes
   - Replace all pycuda usages with cuda-python APIs

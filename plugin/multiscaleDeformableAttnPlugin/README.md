@@ -65,3 +65,29 @@ This is the first release of this `README.md` file.
 ## Known issues
 
 There are no known issues in this plugin.
+
+## Recent Fixes
+
+### Issue #4404 - Coordinate Transformation Fix (January 2026)
+
+**Problem**: The plugin was using an incorrect coordinate transformation that assumed sampling locations were in the [0, 1] range, causing significant output discrepancies when converting ONNX models (especially DINO/Deformable DETR) to TensorRT engines.
+
+**Symptoms**:
+- Confidence scores decreased by an order of magnitude
+- Bounding box predictions were completely different
+- ONNX Runtime outputs matched PyTorch, but TensorRT outputs did not
+
+**Root Cause**: The coordinate transformation formula `pixel_coord = normalized_coord * size - 0.5` was incorrect for ONNX grid_sample operations, which use coordinates in the [-1, 1] range with `align_corners=False`.
+
+**Fix**: Updated the coordinate transformation to match ONNX grid_sample specification:
+```cuda
+// Old (incorrect): pixel_coord = normalized_coord * size - 0.5
+// New (correct):   pixel_coord = ((normalized_coord + 1) * size - 1) / 2
+```
+
+This correctly maps:
+- -1 → -0.5 (half pixel before first pixel)
+- 0 → (size-1)/2 (center of image)  
+- 1 → size-0.5 (half pixel after last pixel)
+
+**Impact**: This fix ensures TensorRT outputs match ONNX Runtime outputs for models using deformable attention (DINO, Deformable DETR, etc.).
