@@ -17,4 +17,4 @@ Then generate the JSON files:
 <path-to-trex>/examples/tensorflow/resnet/process_resnet.sh
 ```
 
-Finally, review the results in the TREx notebook [*example_qat_resnet.ipynb*](example_qat_resnet.ipynb).
+Finally, review the results in the TREx notebook *example_qat_resnet.ipynb*.
