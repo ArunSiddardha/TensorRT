@@ -23,7 +23,7 @@ This plugin supports the NCHW format. It takes three input tensors: `delta_bbox`
 `delta_bbox` is the refinement information of roi boxes generated from `ProposalLayer`. `delta_bbox` tensor's shape is `[N, rois, num_classes*4, 1, 1]` where `N` is batch size,
 `rois` is the total number of ROI boxes candidates per image, and `num_classes*4` means 4 refinement elements (`[dy, dx, dh, dw]`) for each roi box as different classes.
 
-`score` is the predicted class scores of ROI boxes generated from `ProposalLayer` of shape `[N, rois, num_classes, 1, 1]`. There is `argmax`operation in `Detectionlayer` to determine the final class of detection
+`score` is the predicted class scores of ROI boxes generated from `ProposalLayer` of shape `[N, rois, num_classes, 1, 1]`. There is `argmax`operation in `DetectionLayer` to determine the final class of detection
 candidates.   
 
 `roi` is the coordinates of ROI boxes candidates from `ProposalLayer` of shape `[N, rois, 4]`. 
@@ -33,9 +33,9 @@ class_label, score]`
 
 ## Parameters
 
-This plugin has the plugin creator class `DetectionlayerPluginCreator` and the plugin class `Detectionlayer`.
+This plugin has the plugin creator class `DetectionLayerPluginCreator` and the plugin class `DetectionLayer`.
   
-The following parameters were used to create `Detectionlayer` instance:
+The following parameters were used to create `DetectionLayer` instance:
 
 | Type               | Parameter                          | Description
 |--------------------|------------------------------------|--------------------------------------------------------
@@ -52,7 +52,7 @@ To enable support for a device with higher memory, calls to `sortPerClass`, `Per
 
 ## Additional resources
 
-The following resources provide a deeper understanding of the `Detectionlayer` plugin:
+The following resources provide a deeper understanding of the `DetectionLayer` plugin:
 
 - [MaskRCNN](https://github.com/matterport/Mask_RCNN)
 

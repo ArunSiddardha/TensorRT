@@ -21,7 +21,7 @@ Takes query, key and value tensors and computes scaled multi-head attention - co
 The `bertQKVToContextPlugin` takes two inputs; `input`, and optionally `input_mask`.
 
 `input`
-input is a tensor with shape `[S, B, 3 * E, 1, 1]` where `B` is the batch size and `E` is the hidden size. The input has two trailing dimensions in order to generate an output with the same trailing dimensions for a FC optimiazation further down the network.
+input is a tensor with shape `[S, B, 3 * E, 1, 1]` where `B` is the batch size and `E` is the hidden size. The input has two trailing dimensions in order to generate an output with the same trailing dimensions for a FC optimization further down the network.
 This plugin makes strong assumptions about its input:
     - The input tensor contains all 3 matrices Q, K, V
     - This input tensor is computed by multiplying a tensor of size `[S, B, E]` with the weights `W_qkv` of size `[E, 3 * E]`
@@ -77,9 +77,9 @@ Jan 2025
 Added precompiled kernel cubins for gb100 (compute capability 10.0) and gb20x (compute capability 12.0) platforms.
 
 Aug 2024
-Ported v3 variant (IPluginV2 design) to v6 (IpluginV3 design), but preserves identical attributes and I/O to v3.
-Ported v2 variant (IPluginV2 design) to v5 (IpluginV3 design), but preserves identical attributes and I/O to v2.
-Ported v1 variant (IPluginV2 design) to v4 (IpluginV3 design), but preserves identical attributes and I/O to v1.
+Ported v3 variant (IPluginV2 design) to v6 (IPluginV3 design), but preserves identical attributes and I/O to v3.
+Ported v2 variant (IPluginV2 design) to v5 (IPluginV3 design), but preserves identical attributes and I/O to v2.
+Ported v1 variant (IPluginV2 design) to v4 (IPluginV3 design), but preserves identical attributes and I/O to v1.
 
 Feb 2024
 The issue of the V2 plugin not supporting head sizes of 32 or less and variable sequences of 64, 96, and 384 has been resolved.
