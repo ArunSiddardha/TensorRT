@@ -18,7 +18,7 @@ python run_qat_workflow.py
 ```
 
 ### Step 2: Conversion to ONNX
-Step 1 already does the conversion from SavedModel to ONNX automatically. For manual steps, please see step 3 in [EfficientNet's README](../efficientnet_b0/README.md).
+Step 1 already does the conversion from SavedModel to ONNX automatically. For manual steps, please see step 3 in [EfficientNet's README](../efficientnet/README.md).
 
 ### Step 3: TensorRT Deployment
 Please refer to the [examples' README](../README.md).
