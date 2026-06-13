@@ -35,7 +35,7 @@ Each output has shape of `[2, H x W x mNumPriors x 4, 1]`. The first dimension h
 The `GridAnchor_TRT` plugin consists of the plugin creator class `GridAnchorPluginCreator` and the plugin class `GridAnchorGenerator`.
 The `GridAnchorRect_TRT` plugin consists of the plugin creator class `GridAnchorRectPluginCreator` and the plugin class `GridAnchorGenerator`.
 
-`GridAnchorPluginCreator` and `GridAnchorPluginCreator` both take the following parameters as user input:
+`GridAnchorPluginCreator` and `GridAnchorRectPluginCreator` both take the following parameters as user input:
 | Type     | Parameter                | Description
 |----------|--------------------------|--------------------------------------------------------
 |`float`   |`minSize`                 |Scale of anchors corresponding to finest resolution with respect to the height of input image. It corresponds to the `s_min` of the SSD paper. Default value is `0.2F`.
