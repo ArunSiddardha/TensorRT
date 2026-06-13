@@ -68,7 +68,7 @@ ONNX GraphSurgeon is composed of three major components: Importers, the IR, and 
 Importers are used to import a graph into the ONNX GraphSurgeon IR.
 The importer interface is defined in [base_importer.py](./onnx_graphsurgeon/importers/base_importer.py).
 
-ONNX GraphSurgeon also provides [high-level importer APIs](./onnx_graphsurgeon/api/api.py) for ease of use:
+ONNX GraphSurgeon also provides [high-level importer APIs](./onnx_graphsurgeon/importers/onnx_importer.py) for ease of use:
 ```python
 graph = gs.import_onnx(onnx.load("model.onnx"))
 ```
@@ -194,7 +194,7 @@ To see the full Graph API, you can see `help(onnx_graphsurgeon.Graph)` in an int
 Exporters are used to export the ONNX GraphSurgeon IR to ONNX or other types of graphs.
 The exporter interface is defined in [base_exporter.py](./onnx_graphsurgeon/exporters/base_exporter.py).
 
-ONNX GraphSurgeon also provides [high-level exporter APIs](./onnx_graphsurgeon/api/api.py) for ease of use:
+ONNX GraphSurgeon also provides [high-level exporter APIs](./onnx_graphsurgeon/exporters/onnx_exporter.py) for ease of use:
 ```python
 onnx.save(gs.export_onnx(graph), "model.onnx")
 ```
