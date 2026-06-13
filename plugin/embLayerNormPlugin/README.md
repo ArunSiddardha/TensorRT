@@ -67,10 +67,6 @@ Tokens typically identify words or word pieces that were obtained by preprocessi
 An input sequence containing segment ids. segment_id is also a 1-D, `int32` tensor with shape `[SxB]` where `S` is the sequence length and `B` is the batch size.
 The segment id is used to distinguish between different parts of the input sequence that might serve different purposes. E.g. in a squad task, the input sequence might consist of a segment representing the knowledge base (i.e. a paragraph of text) and a segment representing the question.
 
-- `input_mask`
-input_mask is also a 1-D, `int32` tensor with shape `[SxB]` where `S` is the sequence length and `B` is the batch size.
-The input mask denotes valid elements in a sequence that was padded to the sequence length `S`.
-
 - `cu_seqlen` (Version 2,3,4,5 only)
 An input sequence containing the "cumulative sequence lengths", used to index into the right sequence when sequences have variable lengths. `cu_seqlen` is a 1-D, `int32` tensor with shape `[B+1]` where `B` is the batch size.
 
@@ -85,7 +81,7 @@ The final output embedding is the sum of embeddings for the token, the segment a
 
 - `maskIdx`
 (1) Huggingface variant (versions 2,4): An empty tensor (for backwards compatibility)
-(2) Megatron variant (versions 3,5): The inputs masks returned as a `half` tensor with the same shape as `embedded_output` - `[SxB, E, 1, 1]`.
+(2) Megatron variant (versions 3,5): The input masks returned as a `half` tensor with the same shape as `embedded_output` - `[SxB, E, 1, 1]`.
 
 
 
@@ -124,7 +120,7 @@ documentation.
 ## Changelog
 
 September 2024:
-Added `EmblayerNormPlugin` version 6 that mirrors version 1 in IO and attributes (but uses underlying `IPluginV3` implementation instead of the deprecated `IPluginV2DynamicExt` interface)
+Added `EmbLayerNormPlugin` version 6 that mirrors version 1 in IO and attributes (but uses underlying `IPluginV3` implementation instead of the deprecated `IPluginV2DynamicExt` interface)
 
 July 2024:
 Add `EmbLayerNormPlugin` versions 3 & 4 that duplicate the behavior of v2 and v3 plugins respectively, but implement the `IPluginV3` interface instead of the deprecated `IPluginV2DynamicExt` interface.
