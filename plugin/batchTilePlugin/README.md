@@ -4,7 +4,6 @@
 - [Description](#description)
     * [Structure](#structure)
 - [Parameters](#parameters)
-- [Additional resources](#additional-resources)
 - [License](#license)
 - [Changelog](#changelog)
 - [Known issues](#known-issues)
