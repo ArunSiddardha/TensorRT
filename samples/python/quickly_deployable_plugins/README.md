@@ -11,8 +11,8 @@ This sample contains several mini-samples that demonstrate a few common use case
 - [A Simple Plugin: Elementwise-Add](#a-simple-plugin-elementwise-add)
 - [Implementing in-place custom ops with I/O aliasing](#implementing-in-place-custom-ops-with-io-aliasing)
 - [An Op with data-dependent output shapes: Non-zero](#an-op-with-data-dependent-output-shapes-non-zero)
-- [Using multiple tactics and ONNX: Cirular padding](#using-multiple-tactics-and-onnx-cirular-padding)
-- [Poviding an Ahead-of-Time (AOT) implementation for Cirular padding](#poviding-an-ahead-of-time-aot-implementation-for-cirular-padding)
+- [Using multiple tactics and ONNX: Circular padding](#using-multiple-tactics-and-onnx-circular-padding)
+- [Providing an Ahead-of-Time (AOT) implementation for Circular padding](#providing-an-ahead-of-time-aot-implementation-for-circular-padding)
 - [Additional Resources](#additional-resources)
 - [License](#license)
 - [Changelog](#changelog)
@@ -153,7 +153,7 @@ Enabling verbose logging (`-v`) is recommended to see the effect of autotuning, 
 python3 qdp_runner.py non_zero [-v]
 ```
 
-# Using multiple tactics and ONNX: Cirular padding
+# Using multiple tactics and ONNX: Circular padding
 
 This sample contains a circular padding plugin, which is useful for ops like circular convolution. It is equivalent to PyTorch's [torch.nn.CircularPad2d](https://pytorch.org/docs/stable/generated/torch.nn.CircularPad2d.html#torch.nn.CircularPad2d).
 
@@ -262,7 +262,7 @@ circ_pad_aot_node = gs.Node(
 
 ## Loading and running a TRT engine containing an AOT plugin
 
-If you have a TRT engine built with an AOT plugin, the plugin computation is already part of the engine. Therefore, it does not require any Python modules or definitions to be present at runtime. This means that the engine can be executed on the standard TRT runtime, as part of any tool that is capable of deserializing and running the engine (like [trtexec](../../trtexec/README.md).
+If you have a TRT engine built with an AOT plugin, the plugin computation is already part of the engine. Therefore, it does not require any Python modules or definitions to be present at runtime. This means that the engine can be executed on the standard TRT runtime, as part of any tool that is capable of deserializing and running the engine (like [trtexec](../../trtexec/README.md)).
 
 To simulate the loading of an engine, first run this sample with the `--save_engine` flag, followed by `--artifacts_dir [dir]` with a directory in which you wish the engine to be saved. Then run the sample again with `--load engine` and `--artifacts_dir` set to the same directory.
 
