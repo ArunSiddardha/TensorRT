@@ -13,7 +13,7 @@
 
 ## Description
 
-The `generateDetection` plugin performs bounding boxe refinement of MaskRCNN's detection head and generates the final detection output of MaskRCNN.   
+The `generateDetection` plugin performs bounding box refinement of MaskRCNN's detection head and generates the final detection output of MaskRCNN.   
 
 
 ### Structure
