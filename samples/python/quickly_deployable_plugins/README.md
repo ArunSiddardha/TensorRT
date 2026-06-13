@@ -284,7 +284,7 @@ options:
 # Additional Resources
 
 **Python Plugin Guide**
-- [pluginGuide.md](../../../documentation/python/pluginGuide.md)
+- [pluginGuide.md](https://docs.nvidia.com/deeplearning/tensorrt/api/python_api/pluginGuide.html)
 
 **`tensorrt.plugin` API reference**
 - [`tensorrt.plugin` module API reference](https://docs.nvidia.com/deeplearning/tensorrt/api/python_api/infer/tensorrt.plugin/index.html)
